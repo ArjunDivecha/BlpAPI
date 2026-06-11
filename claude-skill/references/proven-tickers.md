@@ -1,0 +1,159 @@
+# Proven Ticker Inventory — Known-Good Securities Verified in Production
+
+Every ticker below has been pulled successfully in one of Arjun's repos. Re-use these instead of
+guessing — the first pull of a NEW ticker is what costs monthly quota; repeats are free.
+Primary source of truth for the country maps: `ASADO/scripts/collect_bloomberg.py` (hardcoded
+dicts, last verified 2026-06) and `ASADO/scripts/loop/collect_sovereign_daily_bbg.py` (most
+current corrections).
+
+## Government bond yields (ASADO, 34-country T2 universe, field PX_LAST unless noted)
+
+```
+                2Y        5Y        10Y       30Y
+Australia:      GACGB2    GACGB5    GACGB10   GACGB30
+Brazil:         GEBR2Y    GEBR5Y    GEBR10Y   —
+Canada:         GCAN2YR   GCAN5YR   GCAN10YR  GCAN30YR
+Chile:          —         —         CLGB10Y   —          (NOT "CHILE10" — corrected 2026-06)
+China (A/H):    GCNY2YR   GCNY5YR   GCNY10YR  GCNY30YR
+Denmark:        GDGB2YR   GDGB5YR   GDGB10YR  —
+France:         GFRN2     GFRN5     GFRN10    GFRN30
+Germany:        GDBR2     GDBR5     GDBR10    GDBR30
+Hong Kong:      —         —         —         —          (no liquid govvies)
+India:          GIND2YR   GIND5YR   GIND10YR  —
+Indonesia:      GIDN2YR   GIDN5YR   GIDN10YR  —
+Italy:          GBTPGR2   GBTPGR5   GBTPGR10  GBTPGR30
+Japan:          GJGB2     GJGB5     GJGB10    GJGB30
+Korea:          GVSK2YR   GVSK5YR   GVSK10YR  GVSK30YR
+Malaysia:       MALAY2Y   MALAY5Y   MALAY10Y  —          (or GT generics + YLD_YTM_MID)
+Mexico:         GMXN02YR  GMXN05YR  GMXN10YR  GMXN30YR
+Netherlands:    GNTH2YR   GNTH5YR   GNTH10YR  —
+Philippines:    —         PHLGB5Y   PHLGB10Y  —          (or GT generics + YLD_YTM_MID)
+Poland:         POGB2YR   POGB5YR   POGB10YR  —
+Saudi Arabia:   —         GSAB5YR   GSAB10YR  GSAB30YR   (or GT generics + YLD_YTM_MID)
+Singapore:      MASB2Y    MASB5Y    MASB10Y   —
+South Africa:   GSAB2YR   GSAB5Y    SAGB10Y   —          (10Y is SAGB10Y; GSAB10YR = Saudi!)
+Spain:          GSPG2YR   GSPG5YR   GSPG10YR  GSPG30YR
+Sweden:         GSGB2YR   GSGB5YR   GSGB10YR  —
+Switzerland:    GSWISS2   —         GSWISS10  —
+Taiwan:         —         —         TPGBTW10  —          (Tullett Prebon feed)
+Thailand:       THAI2Y    THAI5Y    THAI10Y   —
+Turkey:         TURKBON2  TURKBON5  TURKBON10 —          (or GT generics + YLD_YTM_MID)
+U.K.:           GUKG2     GUKG5     GUKG10    GUKG30
+U.S.:           USGG2YR   USGG5YR   USGG10YR  USGG30YR
+```
+All `... Index`. Coverage: 26/34 countries have 10Y. ⚠️ Taiwan TPGBTW10 published PRICES not
+yields for 47 days in 2011 — sanity-guard yields to (-5, 100].
+
+## Sovereign 5Y CDS (ASADO, field PX_LAST, spreads in bp, sanity (0, 10000])
+
+Pattern `[ISSUER] CDS USD SR 5Y [D14] Corp`. ⚠️ France/Italy/Poland/Spain/South Africa need the
+**D14** (ISDA-2014) contract — pre-2014 contracts died; D14 history starts ~Sept 2014.
+```
+D14 required:  FRANCE, ITALY, POLAND, SPAIN, REPSOU (South Africa — NOT "SOAFR")
+               e.g. "FRANCE CDS USD SR 5Y D14 Corp"
+Pre-2014 OK:   AUSTLA (Australia), BRAZIL, CHILE, CHINAG (shared ChinaA/H), INDON (Indonesia),
+               JAPAN, KOREA, MALAYS, MEXICO, PHILIP, SAUDI, THAI, TURKEY, VIETNM
+               e.g. "BRAZIL CDS USD SR 5Y Corp"
+No liquid CDS: Canada, Denmark, Germany, Hong Kong, India, Netherlands, Singapore, Sweden,
+               Switzerland, Taiwan, U.K., U.S. (~15 of 34)
+```
+
+## 10Y inflation breakevens (ASADO — only 7 countries have liquid ILBs)
+```
+US: USGGBE10 Index    UK: UKGGBE10 Index    Germany: DBIBE10 Index    Japan: JYGGBE10 Index
+France: JGFR10 Index  Italy: ITIBY10 Index  Canada: C90510Y Index (verify before reuse)
+```
+
+## OIS / 10Y swap rates (ASADO, `... Curncy`, 22/34 countries)
+```
+US: USSW10        EUR (FR/DE/IT/NL/ES): EUSA10    UK: BPSW10      Japan: JYSW10
+Australia: ADSWAP10  Canada: CDSW10   Brazil: BCSW10   Denmark: DKSW10   India: IRSW10
+Korea: KWSW10     Mexico: MPSW10     Poland: PZSW10   South Africa: SASW10
+Sweden: SKSW10    Switzerland: SFSW10  Thailand: THSW10  Turkey: TYSW10
+None: Chile, China, Hong Kong, Indonesia, Malaysia, Philippines, Saudi, Singapore, Taiwan, Vietnam
+```
+
+## Central-bank policy rates / WIRP anchors (ASADO, `... Index`, PX_LAST)
+```
+US/Fed: FDTR          Eurozone: EURR002W      UK: UKBRBASE      Japan: BOJDPBAL
+Australia: RBATCTR    Brazil: BZSTSETA        Canada: CABROVER  Chile: CHOVCHOV
+China: CHLR12M        India: INRPYLDP         Indonesia: IDBIRATE  Korea: KORP7DR
+Malaysia: MAOPRATE    Mexico: MXONBR          Philippines: PPCBKRPO  Poland: PORTEFCT
+South Africa: SARPRT  Sweden: SWRRATEI        Switzerland: SZLTTR    Taiwan: TABIRATE
+Thailand: BTRR1DAY    Turkey: TRINT1W
+None: Denmark, Hong Kong, Saudi Arabia, Singapore, Vietnam
+```
+
+## ECFC consensus forecasts (ASADO, daily-updating economist consensus)
+- GDP: `ECGD[ISO2] [YY] Index` — e.g. `ECGDUS 26 Index` = US 2026 GDP consensus
+- CPI: `ECPI[ISO2] [YY] Index`
+- ⚠️ Uses **ISO-2** codes: CN=China, JP=Japan, CH=Switzerland (NOT China!), GB=UK
+- Fallback actual GDP YoY: `EHGD[BBGCODE]Y Index` (e.g. `EHGDUSY Index`)
+
+## CPI YoY actuals (ASADO, `... Index`, PX_LAST — no uniform pattern)
+```
+US: CPI YOY        UK: UKRPCJYR      Germany: GRCP20YY   Japan: JNCPIYOY    China: CHCPIYOY
+Australia: AUCPIYOY  Brazil: BZCPIYOY  Canada: CACPIYOY  Chile: CLCPIYOY    France: FRCPIYOY
+HK: HKCPIY         India: INCPIYOY   Indonesia: IDCPIY  Italy: ITCPNICY    Korea: KOCPIYOY
+Malaysia: MACPIYOY Mexico: MXCPIYOY  Philippines: PHCPIYOY  Poland: POCPIYOY
+Singapore: SICPIYOY  South Africa: SACPIYOY  Spain: SPCPIYOY  Sweden: SWCPIYOY
+Switzerland: SZCPIYOY  Taiwan: TWCPIYOY  Thailand: THCPIYOY  Turkey: TUCPIYOY
+None found: Denmark, Netherlands, Saudi Arabia, Vietnam
+```
+
+## PMI (ASADO, S&P Global, pattern `MPMI[CC]MA/SA Index`, monthly)
+- Manufacturing: `MPMIUSMA`, `MPMIDEMA`, `MPMICNMA`, `MPMIGBMA`, `MPMIINMA` … (28/34 countries)
+- ⚠️ Japan breaks the pattern: `JNPMMAFI Index` (manufacturing)
+- Services (`...SA`): only ~11 countries publish (US, UK, DE, FR, IT, ES, SE, AU, CA, CN, IN)
+- None: Chile, Denmark, Switzerland
+
+## M2 money supply YoY (ASADO, patchy — only ~13 countries confirmed)
+```
+Confirmed: US: "M2 YOY Index"   China: CNMS2YOY   Japan: JMNSM2Y   Indonesia: IDM2YOY
+Try both patterns per country: [CC]M2YOY Index, then [CC]MSM2Y Index
+```
+
+## Country ETFs (ASADO, all 34 verified with full daily history, `... US Equity`)
+```
+AU:EWA  BR:EWZ  CA:EWC  CL:ECH  CN-A:ASHR  CN-H:MCHI  DK:EDEN  FR:EWQ  DE:EWG  HK:EWH
+IN:INDA ID:EIDO IT:EWI  JP:EWJ  KR:EWY  MY:EWM  MX:EWW  NASDAQ:QQQ  NL:EWN  PH:EPHE
+PL:EPOL SA:KSA  SG:EWS  ZA:EZA  ES:EWP  SE:EWD  CH:EWL  TW:EWT  TH:THD  TR:TUR
+UK:EWU  US:SPY  US-SmallCap:IWM  VN:VNM
+```
+ETF younger-inception gotchas: EDEN/INDA start 2012, ASHR 2013.
+Daily fields: EQY_SH_OUT, FUND_NET_ASSET_VAL, FUND_TOTAL_ASSETS, SHORT_INT, SHORT_INT_RATIO.
+
+## Foreign investor equity flows (ASADO, exchange-sourced, daily, verified 2026-06-10)
+```
+Korea:       KPCPNTFR Index (KOSPI) + KQCPNTFR Index (KOSDAQ)  → KRW millions
+Taiwan:      TAFINET Index (net); TAFIBUY/TAFISELL (gross)      → TWD millions
+Thailand:    THIVNET$ Index                                     → already USD mn
+Philippines: VUPHBNET Index                                     → already USD mn
+Indonesia:   JASXFIBA (buy) − JASXFISA (sell)                   → IDR millions
+India:       FIINNET$ Index (matches NSDL depository exactly)
+FX converters: USDKRW, USDTWD, USDIDR Curncy
+```
+⚠️ Sanity: no real market has $20bn single-day foreign net flow — abort if violated.
+
+## Volatility & credit (Market Top)
+```
+VIX Index (1990+)      VIX3M Index (2002+ on BBG; yfinance only has 2011+)
+LF98OAS Index — US HY OAS, 1994+    LUACOAS Index — US IG OAS, 1990+
+(Both beat FRED's BAMLH0A0HYM2/BAMLC0A0CM, whose free history silently shrank to ~3 years)
+```
+
+## Benchmarks & universes (200-week-quality, BloomEconomicBook, Market Top)
+```
+RIY Index (Russell 1000)   RAY Index (Russell 3000)   SPX Index   SPTR Index (S&P 500 TR)
+IQLT US Equity (intl quality ETF)   ACWX US Equity   ACWI US Equity
+```
+- Universe via `bds("RIY Index", "INDX_MEMBERS")` → ~1007 members as `"AAPL UW"` strings
+- Point-in-time membership: `INDX_MWEIGHT_HIST` + `END_DATE_OVERRIDE` (NOT INDX_MEMBERS — see fields.md)
+
+## Country-code cheat sheet (Bloomberg's codes are NOT consistent ISO)
+```
+Brazil=BZ (not BR)   Korea=KO (not KR)   Japan=JN (but JA in PMI!)   Switzerland=SW (general)
+China=CH in many series but CN in ECFC/ISO-2 contexts; CH means Switzerland in ISO-2 contexts!
+Turkey=TU (not TR) in CPI tickers
+```
+Always verify a new country ticker with a 1-security test pull before a batch run.

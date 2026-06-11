@@ -4,7 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 # OpusBloomberg — Bloomberg BLPAPI Connection Library
 
-This repo is the Bloomberg data access layer for all of Arjun's repos (ASADO and others import it via `sys.path`). It is a connectivity library, not a research project. Cross-repo usage instructions live in the parent CLAUDE.md at `/Users/arjundivecha/Dropbox/AAA Backup/CLAUDE.md`; the `claude-skill/SKILL.md` here is the installed Claude skill that mirrors that guidance — **keep both in sync when changing the API surface**.
+This repo is the Bloomberg data access layer for all of Arjun's repos (ASADO and others import it via `sys.path`). It is a connectivity library plus a **Bloomberg knowledge base**. Cross-repo usage instructions live in the parent CLAUDE.md at `/Users/arjundivecha/Dropbox/AAA Backup/CLAUDE.md`; the `claude-skill/` directory here is the installed `bloomberg-skill` Claude skill (symlinked from `~/.claude/skills/bloomberg-skill`) — **keep SKILL.md in sync when changing the API surface**.
+
+## Knowledge base — claude-skill/references/
+
+The general-purpose Bloomberg knowledge corpus (built 2026-06-11 from all Bloomberg-using repos + external docs). Before any Bloomberg data task, read the relevant file: `data-catalog.md` (what exists, services, ticker construction), `fields.md` (proven mnemonics + gotchas), `proven-tickers.md` (verified 34-country macro/ETF/index ticker maps), `bql.md` (EXCEL unlock, grammar, capacity), `limits.md` (quota rules), `lessons.md` (append-only gotcha log), `repo-index.md` (working code across repos).
+
+**Learning rule:** every newly discovered gotcha, workaround, or verified ticker gets APPENDED to `references/lessons.md` (dated, with repo + fix) in the same session it's learned; broadly useful facts also get folded into the relevant reference file.
 
 ## Commands
 

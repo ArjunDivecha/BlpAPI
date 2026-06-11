@@ -1,0 +1,152 @@
+# Bloomberg Data Catalog — What Exists & How to Address It
+
+Compiled 2026-06-11 from Bloomberg's Core Developer Guide, community sources (xbbg/pdblp/blp docs,
+library guides), and verified usage across Arjun's repos. Field mnemonics are stable, but when in
+doubt verify via the field search service (see below) — entitlements vary.
+
+## Services map (what address to open)
+
+| Service | Purpose | Key request types |
+|---|---|---|
+| `//blp/refdata` | The workhorse: reference, historical, intraday, screening | `ReferenceDataRequest`, `HistoricalDataRequest`, `IntradayBarRequest`, `IntradayTickRequest`, `BeqsRequest` |
+| `//blp/bqlsvc` | BQL queries (screening, holdings, point-in-time) — **needs EXCEL unlock**, see bql.md | `sendQuery` |
+| `//blp/apiflds` | Field discovery (FLDS<GO> equivalent), 24,000+ fields | `FieldSearchRequest`, `FieldInfoRequest`, `FieldListRequest`, `CategorizedFieldSearchRequest` |
+| `//blp/instruments` | Security/ticker discovery (SECF<GO> equivalent) | `instrumentListRequest`, `curveListRequest`, `govtListRequest` |
+| `//blp/mktdata` | Real-time/delayed streaming subscriptions | subscription topics |
+| `//blp/tasvc` | Technical-analysis studies (DMI, MACD…) | `studyRequest` |
+
+## The yellow-key universe — ticker construction
+
+Security string = `<topic> <yellow key>`, optionally with exchange/pricing-source qualifier.
+Eleven yellow keys: Govt, Corp, Mtge, M-Mkt, Muni, Pfd, Equity, Comdty, Index, Curncy, Client.
+
+### Equity
+- Composite: `AAPL US Equity`, `VOD LN Equity` (US/LN = composite exchange codes)
+- Primary-exchange: `AAPL UW Equity` (NASDAQ), `IBM UN Equity` (NYSE), `7203 JP Equity` (Tokyo)
+- By identifier: `/cusip/037833100`, `/isin/US0378331005`, `/bbgid/BBG000B9XRY4`
+  - CUSIP prefix-addressing also resolves foreign CINS codes (letter prefix G/N/H/M/Y/L) — ~14% of 13F CUSIPs are CINS (proven in 13F repo)
+- ETFs and mutual funds use the Equity key: `SPY US Equity`, `VFINX US Equity`
+- Hedge funds use fund IDs as Equity tickers (e.g. `GW2001F US Equity`) — 13F repo
+- INDX_MEMBERS returns `"AAPL UW"` style — strip exchange code, append `" US Equity"` (200-week-quality)
+
+### Index
+- Market indices: `SPX Index`, `RIY Index` (Russell 1000), `RAY Index` (Russell 3000), `NDX`, `MXWO`, `NKY`
+- Volatility: `VIX Index`, `VIX3M Index` (VIX3M history from 2002 on BBG vs 2011 on yfinance)
+- Credit OAS: `LF98OAS Index` (US HY OAS, from 1994), `LUACOAS Index` (US IG OAS, from 1990) — better than FRED's BAML series, whose free window silently shrank to ~3 years
+- Economic releases: `NFP TCH Index`, `CPI YOY Index`, `GDP CQOQ Index`, `INJCJC Index`, `NAPMPMI Index` — suffix encodes transform (TCH=total change, YOY, CHNG)
+- Macro per-country tickers (yields, CDS, PMI, M2, policy rates, consensus): see proven-tickers.md — naming is per-country idiosyncratic, no universal pattern
+
+### Govt / Corp
+- Generic on-the-run: `GT10 Govt`, `CT10 Govt`; specific issues `T 4 ⅛ 02/15/34 Govt`
+- For some EM countries, price tickers fail and you must use `GT***Y Govt` generics with field `YLD_YTM_MID` (Malaysia, Philippines, Saudi Arabia, Turkey — ASADO)
+- Sovereign CDS live on **Corp**: `FRANCE CDS USD SR 5Y D14 Corp` (see proven-tickers.md for the D14 gotcha)
+
+### Curncy
+- Spot: `EURUSD Curncy`, `USDJPY Curncy`
+- Forwards: `EUR1M Curncy`; NDFs: `IDR1M Curncy`
+- Vol surface: `EURUSDV1M Curncy` (ATM vol), `EURUSD25R1M` (risk reversal), `EURUSD25B1M` (butterfly)
+- Swap rates: `USSW10 Curncy`, `ADSWAP10 Curncy`, `EUSA10 Curncy` — per-currency naming, see proven-tickers.md
+
+### Comdty
+- Generic Nth nearby: `CL1 Comdty` (WTI front, auto-rolls), `CO1` (Brent), `GC1` (gold), `NG1`
+- Most-active: `CLA Comdty`
+- Specific month: `CLZ6 Comdty` (month codes F G H J K M N Q U V X Z + year digit)
+- Full chain via `bds("CL1 Comdty", "FUT_CHAIN")`
+
+## Finding tickers programmatically — //blp/instruments
+
+```python
+svc = session.getService("//blp/instruments")
+req = svc.createRequest("instrumentListRequest")
+req.set("query", "BALTIC DRY")
+req.set("yellowKeyFilter", "YK_FILTER_INDX")  # or _EQTY, _GOVT, _CORP, _CURR, _CMDT, _NONE...
+req.set("languageOverride", "LANG_OVERRIDE_NONE")
+req.set("maxResults", 20)
+# response: "results" -> array of {security, description}
+```
+Working reference implementation: `/Users/arjundivecha/Dropbox/AAA Backup/A Working/BloombergGPT/scripts/secf.py`
+
+## Field discovery — //blp/apiflds
+
+```python
+svc = session.getService("//blp/apiflds")
+req = svc.createRequest("FieldSearchRequest")
+req.set("searchSpec", "purchase of common stock")
+# Parse: msg.getElement("fieldData").getValueAsElement(i).getElement("fieldInfo")
+#        -> mnemonic, description, datatype, categoryName, documentation, overrides
+```
+Gotchas (proven in BloomEconomicBook):
+- `FieldSearchRequest` does NOT accept a `maxResults` element (raises an error) — parse all results
+- Mnemonics live under `fieldInfo.mnemonic`, not at top level
+- `FieldInfoRequest` accepts either mnemonics (`PX_LAST`) or alpha-numeric IDs (`pq005`)
+- A field showing in FLDS<GO> may still return nothing over DAPI (entitlement-gated, silent)
+
+Local curated field databases (faster than the API for browsing):
+- `/Users/arjundivecha/Dropbox/AAA Backup/A Working/BloombergGPT/Production Data/Bloomberg Master Field List.xlsx` — 3,674 curated fields with annotations
+- `/Users/arjundivecha/Dropbox/AAA Backup/A Working/BloombergGPT/Production Data/Comprehensive_Bulk_Fields.xlsx` — 530+ BDS bulk fields
+- `/Users/arjundivecha/Dropbox/AAA Backup/A Working/BloombergGPT/Production Data/Expanded_Field_Catalog.xlsx` — extended list with definitions
+
+## Request types beyond ref/hist
+
+### IntradayBarRequest / IntradayTickRequest (//blp/refdata)
+- Bars: `eventType` ∈ {TRADE, BID, ASK}, `interval` 1–1440 minutes, `startDateTime`/`endDateTime` **in GMT**
+- Ticks: `eventTypes` repeatable (TRADE, BID, ASK, BID_BEST, MID_PRICE, …), include flags for condition/exchange/broker codes
+- **Retention wall: ~140 days** for ticks (some entitlements ~240 for bars). You cannot backfill older intraday data — harvest continuously and back it up.
+
+### BeqsRequest — Bloomberg Equity Screening (//blp/refdata)
+```python
+req = refdata.createRequest("BeqsRequest")
+req.set("screenName", "Frontier Market Stocks with 1 billion USD Market Caps")
+req.set("screenType", "GLOBAL")          # GLOBAL = Bloomberg samples, PRIVATE = your saved EQS screens
+# point-in-time: override fieldId="PiTDate", value="20240519"
+```
+Experience (200-week-quality): availability/reliability varies by screen and subscription tier —
+exploratory tests had mixed results; INDX_MEMBERS + ref_batch filtering proved more deterministic.
+Full guide: `/Users/arjundivecha/Dropbox/AAA Backup/A Working/BloombergGPT/BEQS_SCREENING_GUIDE.md`
+
+### HistoricalDataRequest options (Excel BDH ↔ API elements)
+
+| Excel | API element | Values (* default) |
+|---|---|---|
+| Per | `periodicitySelection` | DAILY*, WEEKLY, MONTHLY, QUARTERLY, SEMI_ANNUALLY, YEARLY |
+| — | `periodicityAdjustment` | ACTUAL, CALENDAR*, **FISCAL** (required for fundamentals — see fields.md) |
+| Days | `nonTradingDayFillOption` | NON_TRADING_WEEKDAYS*, ALL_CALENDAR_DAYS, ACTIVE_DAYS_ONLY |
+| Fill | `nonTradingDayFillMethod` | PREVIOUS_VALUE*, NIL_VALUE |
+| Currency | `currency` | ISO code — FX-converts the series |
+| QtTyp | `pricingOption` | PRICING_OPTION_PRICE, PRICING_OPTION_YIELD* (debt) |
+| CDR | `calendarCodeOverride` | 2-char country calendar code (daily only) |
+| Points | `maxDataPoints` | keeps last N points |
+| UseDPDF | `adjustmentFollowDPDF` | TRUE* — if TRUE the three flags below are IGNORED |
+| CapChg | `adjustmentSplit` | splits, spin-offs, stock dividends, rights |
+| CshAdjNormal | `adjustmentNormal` | regular cash dividends |
+| CshAdjAbnormal | `adjustmentAbnormal` | special dividends, return of capital |
+
+Fully unadjusted prices: set `adjustmentFollowDPDF=False` and all three adjustment flags False.
+
+### Overrides mechanics (general)
+```python
+ov = req.getElement("overrides").appendElement()
+ov.setElement("fieldId", "END_DATE_OVERRIDE")
+ov.setElement("value", "20100101")
+```
+
+## Cross-cutting gotchas
+
+- **Per-security vs per-field errors**: a multi-security request never fails wholesale. Each
+  `securityData` may carry `securityError` (BAD_SEC) and each valid security may carry
+  `fieldExceptions` (BAD_FLD). A "successful" RESPONSE can be riddled with per-row failures —
+  always iterate both, or you silently get short/NaN frames.
+- **Snapshot ≠ history**: many fields work in ReferenceDataRequest but have no time series and
+  return nothing in HistoricalDataRequest (static/descriptive/bulk/estimate fields). Check field
+  type via FieldInfoRequest before assuming history exists.
+- **Bulk fields must go through BDS parsing**: `INDX_MWEIGHT`, `DVD_HIST_ALL`, `OPT_CHAIN`,
+  `FUT_CHAIN` return empty if requested as scalars.
+- **Point-in-time pitfalls**: standard fundamentals return latest *restated* values. For true PIT
+  use BQL point-in-time, the BEQS `PiTDate` override, or model the reporting lag yourself
+  (fundamentals publish 60–120 days after fiscal period end).
+- **Chunk sizes**: keep ReferenceDataRequest to ~100–500 securities (BBG class uses 50–100);
+  hist requests batch fine via one HistoricalDataRequest with many securities (see bbg.py
+  `hist_batch`) — N securities = 1 round-trip, and 1 hit per (security, field) pair regardless of
+  date range.
+- **Timezone**: intraday datetimes are GMT in the API even though Excel shows local time.
+- All values come back as strings via the BBG class (`getElementAsString`) — convert downstream.

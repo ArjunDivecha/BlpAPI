@@ -10,7 +10,23 @@ Bloomberg BLPAPI connection library for macOS via Parallels.
 | `bbg.py` | Reusable `BBG` class and `bloomberg_setup()` for any script |
 | `__init__.py` | Package init for cross-repo imports |
 | `CLAUDE.md` | AI assistant instructions for using this library from other repos |
+| `claude-skill/` | The `bloomberg-skill` Claude skill (symlinked into `~/.claude/skills/`) + knowledge base |
+| `claude-skill/references/` | **Bloomberg knowledge base**: data catalog, proven tickers, field reference, BQL guide, limits, append-only lessons log, repo index |
+| `bloomberg-api-staying-within-limits.md` | Full guide to API quotas and how to stay under them |
 | `.venv/` | Conda environment (Python 3.12, blpapi, pandas, numpy, etc.) |
+
+## Knowledge Base (claude-skill/references/)
+
+Built 2026-06-11 by mining all Bloomberg-using repos (13F, ASADO, 200-week-quality,
+BloomEconomicBook, Market Top, BloombergGPT) plus external documentation:
+
+- `data-catalog.md` — what data exists: services map, yellow-key ticker construction, request types, field/ticker discovery
+- `fields.md` — proven field mnemonics by category + naming gotchas (DVD_YILD!, FISCAL periodicity, …)
+- `proven-tickers.md` — verified ticker maps: 34-country bond yields/CDS/OIS/WIRP/PMI/M2/ECFC/ETFs, vol & credit indices
+- `bql.md` — BQL over blpapi: the EXCEL unlock, grammar, screening, holdings, point-in-time, capacity rules
+- `limits.md` — condensed quota rules and real-world budgets
+- `lessons.md` — **append-only lessons log** (the learning mechanism: every new gotcha gets appended here)
+- `repo-index.md` — where the working Bloomberg code lives across repos
 
 ## Usage From This Repo
 
@@ -65,5 +81,25 @@ macOS Python ──TCP:8194──> Windows 11 VM (IP auto-detected)
 conda install -p .venv -c conda-forge <package>
 ```
 
+## Results & Coverage
+
+This is a connectivity library, not a research project. It is the Bloomberg data access layer used by ASADO and other downstream repos.
+
+**ASADO Production Usage (Program 6, as of 2026-05):**
+
+| Category | Countries | Variables | Date Range |
+|----------|-----------|-----------|------------|
+| Bond Yields (2Y, 5Y, 10Y, 30Y) | 26/34 | 4 | 2000-01 → 2026-03 |
+| CDS Spreads (5Y) | 15/34 | 1 | 2000-10 → 2026-03 |
+| Breakevens (10Y) | 6/34 | 1 | 2000-01 → 2026-03 |
+| OIS 10Y Swap Rates | 17/34 | 1 | 2000-01 → 2026-03 |
+| WIRP Implied Rates | 25/34 | 1 | 2000-01 → 2026-03 |
+| ECFC Consensus (GDP, CPI) | 26/34 | 2 | 2010-01 → 2026-03 |
+| PMI (Manufacturing, Services) | 19/34 | 2 | 2020-10 → 2026-03 |
+| M2 Money Supply YoY | 13/34 | 1 | 2000-01 → 2026-03 |
+| ETF Passive Flow (11 variables) | 26/34 | 11 | 2010-01 → 2026-03 |
+
+**Total: 98,129 rows, 28 variables across 34 countries** per monthly ASADO run. Connection auto-detects Parallels VM IP across both shared (10.211.55.x) and bridged (10.0.1.x) networking modes.
+
 ---
-Last Updated: 2026-02-06
+Last Updated: 2026-05-23

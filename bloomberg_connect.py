@@ -207,9 +207,14 @@ def check_bloomberg_running(log_file=None):
                 log(f"      ... and {len(bloomberg_processes) - 5} more", log_file)
             return True
         else:
-            log("  ERROR: Bloomberg Terminal is NOT running", log_file)
-            log("  Please open Bloomberg Terminal on Windows and log in.", log_file)
-            return False
+            # prlctl's tasklist can miss Terminal processes in another Windows
+            # session even while the Terminal is logged in and serving data
+            # (observed 2026-06-10: only bbcomm.exe visible, yet live pulls
+            # worked). This check is a pre-flight heuristic only - continue and
+            # let Step 7 (actual Bloomberg data pull) be the authoritative gate.
+            log("  WARNING: No Bloomberg Terminal processes visible via prlctl tasklist.", log_file)
+            log("  Continuing anyway - the data-pull test (Step 7) will decide.", log_file)
+            return True
 
     except Exception as e:
         log(f"  ERROR: Could not check Bloomberg processes: {e}", log_file)

@@ -310,7 +310,8 @@ class BBG:
 
     def hist(self, security: str, fields: Union[str, List[str]],
              start_date: str, end_date: str,
-             periodicity: str = "DAILY") -> List[Dict[str, Any]]:
+             periodicity: str = "DAILY",
+             currency: Optional[str] = None) -> List[Dict[str, Any]]:
         """
         Get historical time series data for a single security.
         
@@ -337,6 +338,8 @@ class BBG:
         request.set("startDate", start_date)
         request.set("endDate", end_date)
         request.set("periodicitySelection", periodicity)
+        if currency:
+            request.set("currency", currency)
 
         self.session.sendRequest(request)
 
@@ -367,6 +370,137 @@ class BBG:
                                     if fd.hasElement(field):
                                         point[field] = fd.getElementAsString(field)
                                 results.append(point)
+
+            if event.eventType() == blpapi.Event.RESPONSE:
+                break
+
+        return results
+
+    def hist_batch(self, securities: List[str], field: str,
+                   start_date: str, end_date: str,
+                   periodicity: str = "DAILY",
+                   currency: Optional[str] = None,
+                   calendar_fill: bool = False) -> Dict[str, List[Dict[str, Any]]]:
+        """
+        Batched historical pull: ONE HistoricalDataRequest for MANY securities
+        (one field). Mirrors how the Bloomberg Excel BDH add-in batches — N
+        securities cost one round-trip instead of N, so a 34-ticker sheet is one
+        request, not 34.
+
+        Returns: {security: [{"date": "YYYY-MM-DD", field: "value"}, ...], ...}
+        Missing/errored securities map to an empty list.
+        """
+        request = self._service.createRequest("HistoricalDataRequest")
+        for sec in securities:
+            request.getElement("securities").appendValue(sec)
+        request.getElement("fields").appendValue(field)
+        request.set("startDate", start_date)
+        request.set("endDate", end_date)
+        request.set("periodicitySelection", periodicity)
+        if currency:
+            request.set("currency", currency)
+        if calendar_fill:
+            # Match Excel BDH(..., Per=D): emit EVERY calendar day, carrying the
+            # previous value over weekends/holidays (vs the API default of
+            # active trading days only).
+            request.set("nonTradingDayFillOption", "ALL_CALENDAR_DAYS")
+            request.set("nonTradingDayFillMethod", "PREVIOUS_VALUE")
+
+        self.session.sendRequest(request)
+        results: Dict[str, List[Dict[str, Any]]] = {s: [] for s in securities}
+        while True:
+            event = self.session.nextEvent(10000)
+            if event.eventType() in (blpapi.Event.RESPONSE,
+                                     blpapi.Event.PARTIAL_RESPONSE):
+                for msg in event:
+                    if not msg.hasElement("securityData"):
+                        continue
+                    sd = msg.getElement("securityData")
+                    sec = sd.getElementAsString("security")
+                    if sd.hasElement("securityError"):
+                        continue
+                    if sd.hasElement("fieldData"):
+                        fd_array = sd.getElement("fieldData")
+                        out = results.setdefault(sec, [])
+                        for i in range(fd_array.numValues()):
+                            fd = fd_array.getValue(i)
+                            point = {}
+                            if fd.hasElement("date"):
+                                point["date"] = fd.getElementAsString("date")
+                            if fd.hasElement(field):
+                                point[field] = fd.getElementAsString(field)
+                            out.append(point)
+            if event.eventType() == blpapi.Event.RESPONSE:
+                break
+        return results
+
+    # =========================================================================
+    # BULK DATA (tabular / array results — BDS)
+    # =========================================================================
+
+    def bds(self, security: str, field: str,
+            overrides: Optional[Dict[str, str]] = None) -> List[Dict[str, Any]]:
+        """
+        Get bulk data (BDS) for a single security and field.
+
+        BDS returns tabular data — e.g., WIRP expectations, ECFC survey rows,
+        debt maturity schedules. Each row in the result is a dict of sub-field
+        names to values.
+
+        Args:
+            security: Bloomberg ticker (e.g., "FDTR Index")
+            field: Bulk field name (e.g., "ECO_FUTURE_RELEASE_DT")
+            overrides: Optional dict of override name→value pairs
+                       (e.g., {"FORECAST_PERIOD": "2026"})
+
+        Returns:
+            list of dicts: [{sub_field: value, ...}, ...] for each row.
+
+        Example:
+            rows = bbg.bds("FDTR Index", "OIS_MEETING_DATES")
+        """
+        request = self._service.createRequest("ReferenceDataRequest")
+        request.getElement("securities").appendValue(security)
+        request.getElement("fields").appendValue(field)
+
+        if overrides:
+            ovrd_elem = request.getElement("overrides")
+            for k, v in overrides.items():
+                ovrd = ovrd_elem.appendElement()
+                ovrd.setElement("fieldId", k)
+                ovrd.setElement("value", str(v))
+
+        self.session.sendRequest(request)
+
+        results: List[Dict[str, Any]] = []
+        while True:
+            event = self.session.nextEvent(15000)
+            if event.eventType() in (blpapi.Event.RESPONSE,
+                                     blpapi.Event.PARTIAL_RESPONSE):
+                for msg in event:
+                    if msg.hasElement("securityData"):
+                        sd = msg.getElement("securityData")
+                        for i in range(sd.numValues()):
+                            sec = sd.getValue(i)
+
+                            if sec.hasElement("securityError"):
+                                err = sec.getElement("securityError")
+                                raise ValueError(
+                                    f"Security error for {security}: "
+                                    f"{err.getElementAsString('message')}"
+                                )
+
+                            if sec.hasElement("fieldData"):
+                                fd = sec.getElement("fieldData")
+                                if fd.hasElement(field):
+                                    bulk = fd.getElement(field)
+                                    for j in range(bulk.numValues()):
+                                        row_elem = bulk.getValue(j)
+                                        row = {}
+                                        for k in range(row_elem.numElements()):
+                                            elem = row_elem.getElement(k)
+                                            row[elem.name()] = elem.getValueAsString()
+                                        results.append(row)
 
             if event.eventType() == blpapi.Event.RESPONSE:
                 break
