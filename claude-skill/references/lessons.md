@@ -345,3 +345,12 @@ BEST_DATA_SOURCE_OVERRIDE; BEST_CONSOLIDATED_OVERRIDE; BEST_REVISION_INTERVAL_OV
 For ANY field, the accepted overrides are now readable by name, offline.
 Process gotcha: `conda run python << heredoc` silently runs NOTHING (stdin not passed) and
 exits 0 — always use a script file with conda run. (Cost us one phantom "successful" run.)
+
+## 2026-06-12 — API-native research pass #3: govt issuer-root map enumerated (OpusBloomberg, live)
+govtListRequest (//blp/instruments) enumerated 1,515 govt bonds across the T2 universe
+(metadata-only). Key extract added to proven-tickers.md: the issuer ROOT per country for
+local-currency bonds (ACGB/FRTR/DBR/UKT/JGB/BTPS/SPGB/SAGB/THAIGB/...), international
+bonds (BRAZIL/CHILE/TURKEY/KSA/...), and linkers (UKTI/SGBI/SPGBEI/MUDI/SACPI/TII/BNTNB).
+Gotchas: Germany splits by maturity bucket (DBR=Bund, OBL=Bobl, BKO=Schatz); US notes/bonds
+root is just "T", bills "B"; govtListRequest returns individual bonds (parseky like
+"YR152043 Corp"), NOT generics — the root is in the `ticker` element.

@@ -54,6 +54,25 @@ Sovereign ratings: rating fields (RTG_SP_LT_FC_ISSUER_CREDIT etc., see fields.md
 on the `GT***Y Govt` generic bonds, NOT on the yield `... Index` tickers — pulling ratings off
 yield indices silently returns nothing (ASADO had zero rating rows for years because of this).
 
+## Government bond issuer ROOTS (enumerated live via //blp/instruments govtListRequest, 2026-06-12)
+
+For addressing INDIVIDUAL bonds (`UKT 4 ¼ 06/07/32 Govt` style) and `bonds()` chains — distinct
+from the yield-index table above. Local-currency root / int'l-bond root / inflation-linked root:
+```
+Australia: ACGB/—/—        Brazil: BNTNF/BRAZIL/BNTNB     Canada: CAN/CANADA/—
+Chile: —/CHILE/—           China: CGB/CHINA/—             Denmark: DGB/DENK/—
+France: FRTR/—/—           Germany: DBR,OBL,BKO/—/—       India: IGB/—/—
+Indonesia: INDOGB/INDON/—  Italy: BTPS/ITALY/—            Japan: JGB/—/—
+Korea: KTB/KOREA/—         Malaysia: MGS,MGII/—/—         Mexico: —/MEX/MUDI
+Netherlands: NETHER/—/—    Philippines: RPGB/PHILIP/—     Poland: POLGB/POLAND/—
+Saudi: —/KSA,KSASUK/—      Singapore: SIGB/—/—            South Africa: SAGB/SOAF/SACPI
+Spain: SPGB/—/SPGBEI       Sweden: SGB/—/SGBI             Switzerland: SWISS/—/—
+Taiwan: TGB/—/—            Thailand: THAIGB/—/—           Turkey: —/TURKEY/—
+UK: UKT/—/UKTI             US: T,B(bills)/—/TII
+```
+Full 1,515-bond enumeration: `outputs/discovery/govt_list.csv`. Note Germany's three maturities
+buckets are separate roots (DBR=Bunds, OBL=Bobls, BKO=Schätze); US T=notes/bonds, B=bills.
+
 ## Sovereign 5Y CDS (ASADO, field PX_LAST, spreads in bp, sanity (0, 10000])
 
 Pattern `[ISSUER] CDS USD SR 5Y [D14] Corp`. ⚠️ France/Italy/Poland/Spain/South Africa need the
