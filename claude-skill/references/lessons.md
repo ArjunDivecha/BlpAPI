@@ -404,3 +404,14 @@ New reference file: references/global-equities.md. Headlines:
 FTSE (UKX=100), STOXX (SX5E=50), Nikkei (NKY=225), TOPIX (TPX=1,639) all return members via
 BQL — only MSCI is blocked. TOPIX at 1,639 members ≈ a free all-Japan universe; broad local
 indices are the MSCI-free route to global coverage. global-equities.md table updated.
+
+## 2026-06-12 — Fundamentals coverage map: the global equity universe is ~45% non-operating listings (OpusBloomberg, live)
+Three heavy cached BQL queries over equitiesUniv(['active','primary']) (99,102 names):
+55.4% have revenue data, 33.0% have a PE. The shortfall decomposes into loss-makers
+(rev-but-no-PE) and universe pollution: Ireland 2.9% / Luxembourg 2.2% rev coverage (fund
+domiciles), Brazil 7.6% (BDR depositary receipts), US 36.8% (OTC shells/SPACs/trusts).
+Cleanest universes: Vietnam 98%, Japan 88%, India 86%, HK 84%, Taiwan 82%.
+Rule: always filter dropna(sales_rev_turn()) or security type into equitiesUniv screens.
+Per-country table: external/fundamentals_coverage_by_country.csv; analysis in
+global-equities.md. BQL compute note: each universe-wide count took ~1-2 min; three such
+queries is a comfortable single-session load, well inside the ~8-10/day envelope.

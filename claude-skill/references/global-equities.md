@@ -50,6 +50,29 @@ own filters.
 - Bulk identifier resolution (ISIN/CUSIP/SEDOL → ticker): use OpenFIGI FIRST (free, uncapped,
   Bloomberg-owned) — see external-sources.md — then verify survivors with one ref_batch.
 
+## Fundamentals coverage by country (verified 2026-06-12; full table: `external/fundamentals_coverage_by_country.csv`)
+
+Of the 99,102 active primary "equities": **55.4% have revenue data, 33.0% have a PE.**
+The gap is loss-makers; the rest of the shortfall is universe pollution — much of what carries
+the Equity yellow key is not an operating company:
+
+```
+          n      rev%   PE%        n      rev%   PE%
+US     16,300   36.8   17.9    JP    4,635   87.7   73.9
+CN      9,334   74.4   49.9    TW    2,812   81.5   57.3
+IN      6,758   85.5   61.6    HK    1,870   84.0   39.1
+CA      5,291   53.2   11.1    VN    1,571   98.1   81.0
+BR      4,809    7.6    4.4    IE    2,625    2.9    1.6
+KR      4,792   57.7   35.1    LU    2,297    2.2    1.1
+```
+Interpretation (matters for any all-stocks screen):
+- **Ireland/Luxembourg ≈ fund domiciles** — their "equities" are overwhelmingly funds/SPVs.
+- **Brazil's 4,809 includes thousands of BDRs** (depositary receipts of foreign stocks).
+- **US pollution = OTC shells/SPACs/trusts** — only ~6k of 16.3k US listings have revenue.
+- Asia ex-China is the cleanest: VN/JP/HK/TW/IN universes are mostly real operating companies.
+- Practical rule: filter `dropna(sales_rev_turn())` (or a security-type filter) into any
+  `equitiesUniv` screen BEFORE counting or pulling, or your "universe" is ~45% noise.
+
 ## Per-stock foreign-investor flow (exchange-disclosed; partial coverage)
 
 `FOREIGN_INV_NET_AMOUNT` / `FOREIGN_INV_TOTAL_BUYS` / `FOREIGN_INV_TOTAL_SELLS`:
