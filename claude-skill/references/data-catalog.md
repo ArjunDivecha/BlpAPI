@@ -90,8 +90,14 @@ Local curated field databases (faster than the API for browsing):
 
 ### IntradayBarRequest / IntradayTickRequest (//blp/refdata)
 - Bars: `eventType` ∈ {TRADE, BID, ASK}, `interval` 1–1440 minutes, `startDateTime`/`endDateTime` **in GMT**
+  (format `%Y-%m-%dT%H:%M:%S`); returned bar timestamps are also UTC — convert to exchange TZ
+  yourself (see `external/xbbg_exchanges.toml` for session windows).
+- **ONE security per request** — no batch form; loop and throttle.
 - Ticks: `eventTypes` repeatable (TRADE, BID, ASK, BID_BEST, MID_PRICE, …), include flags for condition/exchange/broker codes
 - **Retention wall: ~140 days** for ticks (some entitlements ~240 for bars). You cannot backfill older intraday data — harvest continuously and back it up.
+- ⚠️ **`eventType=TRADE` returns regular-trading-hours bars only.** For pre/post-market you must
+  request `BID`/`ASK` event types (no extended-hours TRADE bars over DAPI), and those requests are
+  slow (>10s in Excel; size timeouts accordingly). (SO 79664271, confirmed in Excel BDH BarTyp.)
 
 ### BeqsRequest — Bloomberg Equity Screening (//blp/refdata)
 ```python
@@ -103,6 +109,25 @@ req.set("screenType", "GLOBAL")          # GLOBAL = Bloomberg samples, PRIVATE =
 Experience (200-week-quality): availability/reliability varies by screen and subscription tier —
 exploratory tests had mixed results; INDX_MEMBERS + ref_batch filtering proved more deterministic.
 Full guide: `/Users/arjundivecha/Dropbox/AAA Backup/A Working/BloombergGPT/BEQS_SCREENING_GUIDE.md`
+Reference implementation: `matthewgilbert/blp` `BlpQuery.beqs()` (screen_name, screen_type
+PRIVATE|GLOBAL, overrides for PiTDate) — see external-sources.md.
+
+### BSRCH — saved SRCH searches & BI templates (//blp/exrsvc, ExcelGetGridRequest)
+The fixed-income / commodity counterpart to BEQS — runs saved Terminal SRCH searches and
+Bloomberg Intelligence data templates via the API. **Not //blp/refdata** — open `//blp/exrsvc`
+and create an `ExcelGetGridRequest`:
+```python
+svc = session.getService("//blp/exrsvc")
+req = svc.createRequest("ExcelGetGridRequest")
+req.set("Domain", "FI:SRCHEX.@COCO")        # "FI:<your saved SRCH name>" or example screens
+# overrides go in as name/value pairs, e.g. LIMIT (results cap), BIKEY (BI template key)
+```
+- Domain forms: `FI:<SRCH name>` (your saved fixed-income searches), `BI:<template>` (Bloomberg
+  Intelligence grids — need a `BIKEY` override; set `LIMIT` high, e.g. 20000, to avoid the
+  ReachMax truncation warning).
+- Equivalent to Excel `=BSRCH(...)`. Reference implementation: `MarekOzana/polars-bloomberg`
+  `BQuery.bsrch()` (see external-sources.md).
+- This is the only API route to commodity/FI SRCH results — there is no "BondsScreenRequest".
 
 ### HistoricalDataRequest options (Excel BDH ↔ API elements)
 
@@ -129,6 +154,16 @@ ov = req.getElement("overrides").appendElement()
 ov.setElement("fieldId", "END_DATE_OVERRIDE")
 ov.setElement("value", "20100101")
 ```
+- **Date override values must be `YYYYMMDD` strings** — ISO dashes fail silently or error.
+- Useful named overrides (all verified in community wrappers):
+  - `REFERENCE_DATE=20200715` on `... Curncy` pairs → historical SETTLE_DT / PX_LAST as-of a date via BDP
+  - `USER_LOCAL_TRADE_DATE=20241014` on bonds → SETTLE_DT for a hypothetical trade date
+  - `EQY_FUND_CRNCY=SEK` + field `CRNCY_ADJ_PX_LAST` → currency-converted price in one BDP call
+  - `MLI_DATE=20150831` on ICE/ML index tickers (e.g. `EN00 Index` + `MLI_OAS`) → **point-in-time
+    index analytics via BDP** — a history mechanism for index-level fields that have no BDH series
+  - `BEST_FPERIOD_OVERRIDE=1BF/2BF/...` on BEST_* fields → forward estimate periods
+- Discover which overrides a field accepts: FieldInfoRequest (`//blp/apiflds`) returns an
+  `overrides` element per field; or FLDS<GO> on the Terminal.
 
 ## Cross-cutting gotchas
 

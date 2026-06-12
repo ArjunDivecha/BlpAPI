@@ -17,6 +17,7 @@ Re-fetch from the URLs below if they go stale.
 | `findatapy_fx_forwards_tickers.csv` | findatapy (Apache-2.0) | FX forward/NDF ticker grid (`EURON CMPN Curncy` style) across pairs × tenors. |
 | `pdf/blpapi-developers-guide-2.54.pdf` | [Bloomberg](https://data.bloomberglp.com/professional/sites/4/blpapi-developers-guide-2.54.pdf) | **The schema bible.** 2014 but the only public doc with Appendix A (full request/response element schemas for //blp/refdata, //blp/apiflds, mktdata, authorization) and Appendix B (error codes per request type). The 2016 Core guide LACKS these appendices. |
 | `pdf/blpapi-core-user-guide.pdf` | Bloomberg | Companion conceptual guide (events, requests vs subscriptions). |
+| `pdf/blpapi-core-developer-guide.pdf` | [Bloomberg](https://data.bloomberglp.com/professional/sites/10/2017/03/BLPAPI-Core-Developer-Guide.pdf) (v1.6, 2016) | The Core **Developer** Guide — newer than 2.54 for request walk-throughs: §13 intraday bar/tick request+response handling, §15.7 BEQS request. Complements 2.54 (which has the schema appendices this one lacks). |
 | `pdf/bql-fundamentals-factsheet.pdf` | Bloomberg (WU Vienna mirror) | Official BQL fundamentals reference: `FA_PERIOD_TYPE` (A/Q/S/LTM), `FA_PERIOD_OFFSET`, `AS_OF_DATE`/`AOD` point-in-time, `EST_SOURCE`, BDP/BDH→BQL migration table. |
 | `pdf/bql-fixed-income-factsheet.pdf` | Bloomberg (WU Vienna mirror) | BQL fixed-income universe/fields companion. |
 | `pdf/bloomberg-excel-desktop-guide.pdf` | Bloomberg (WU Vienna mirror) | Excel add-in BDP/BDH/BDS formula reference — maps 1:1 onto our ref/hist/bds methods. |
@@ -42,6 +43,13 @@ Re-fetch from the URLs below if they go stale.
 - [liminfo Bloomberg reference](https://www.liminfo.com/reference/bloombergref) — searchable terminal-function + Excel-formula catalog.
 - [Michael Mao GitBook: BQL](https://michael-mao.gitbook.io/bloomberg/bql/bloomberg-query-language-bql) — best free BQL narrative (get/for/let, filter, aggregates, AOD).
 
+- [MarekOzana/polars-bloomberg](https://github.com/MarekOzana/polars-bloomberg) (Apache-2.0) — the most
+  modern wrapper (2024-25, actively maintained): clean `bql()` response parsing into typed DataFrames,
+  `bdib()` intraday bars, and the **only documented `bsrch()` implementation** (//blp/exrsvc
+  ExcelGetGridRequest for SRCH/BI domains). Copy its request shapes when extending BBG.
+- [matthewgilbert/blp](https://github.com/matthewgilbert/blp) (successor to pdblp) — reference
+  `beqs()` implementation (BeqsRequest, PRIVATE/GLOBAL, PiTDate override) and a services map
+  showing which request type goes to which service.
 - [sbctreasury/bloomberg-mcp](https://github.com/sbctreasury/bloomberg-mcp) (MIT) — **17 BQL reference
   files + 27 verified test queries** (equity, FI, credit, CDS, returns, curves, funds, securitized,
   functions). Contains verified parameter names (`yield_type`, `duration_type`, `spread_type`) that

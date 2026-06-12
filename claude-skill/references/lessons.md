@@ -165,3 +165,65 @@ Finding: GitHub repo `sbctreasury/bloomberg-mcp` (MIT) contains 17 BQL reference
   BVSC0075=USD Corp BBB BVAL, YCSW0490=USD SOFR), BVAL curve family (BVSC*), and the
   `curve_strategy()` function for spread/butterfly/box strategies.
 Action: Added references/bql-extended.md; added pointer to bql.md; added row to SKILL.md table.
+
+## 2026-06-12 — Historical sovereign ratings: rating() needs issuerof(), CDS contracts are the best anchors (ASADO)
+Symptom: `get(rating(source=SP)) for(['GTBRL10Y Govt'])` returns null value; rating on a resolved
+  individual bond is capped at that bond's issue date (short history).
+Cause: GT generics are index-like securities with no rating of their own, and bond-level ratings
+  start at issuance. The issuer entity carries the full agency history.
+Fix: `get(rating(source=SP, dates=range(-20Y,0D, frq=M))) for(issuerof('<anchor>'))`
+  - Best anchor = the country's 5Y CDS contract (e.g. `MEXICO CDS USD SR 5Y Corp`,
+    `REPSOU CDS USD SR 5Y D14 Corp`): resolves to the sovereign issuer with full
+    foreign-currency S&P/Moody's/Fitch history (typically 2015+, Moody's 2017+ over BQL).
+  - Fallback = `GT[CCY]10Y Govt` for DM countries without liquid CDS (works for
+    AUD/CAD/CHF/DKK/EUR-bloc/GBP/JPY/SGD/USD etc.).
+  - Some local-currency GT generics resolve to NO issuer entity at all (Mexico, South Africa,
+    Turkey) — CDS anchor is mandatory there. Saudi via SAUDI CDS (the GTSAR generic resolves
+    to a Sukuk program entity with no ratings). Hong Kong: no usable anchor at all.
+  - Moody's gaps return the string 'N.A.' — drop before mapping to numeric scale.
+  - BQL response parsing over raw blpapi: the RESPONSE message's messageType IS `result`;
+    payload = `json.loads(msg.asElement().getValueAsString())`. Dates come tz-aware (UTC) —
+    `tz_localize(None)` before pandas to_period().
+Working collector: ASADO `scripts/loop/collect_sov_ratings_bql.py` (99 series, 33 countries).
+
+## 2026-06-12 — FX forward tickers: PX_LAST on [ROOT]3M Curncy is the OUTRIGHT, not points (ASADO)
+Finding: For both deliverable forwards (EUR3M, JPY3M, ...) and NDFs (BCN3M=BRL, KWN3M=KRW,
+  NTN3M=TWD, IRN3M=INR, IHN3M=IDR, MRN3M=MYR, PPN3M=PHP, CHN3M=CLP), `PX_LAST` returns the
+  outright forward rate in the same quote convention as spot — NOT forward points. Annualized
+  3M carry = (fwd/spot − 1) × 4 × 100, with a sign flip for USD-base pairs (USDXXX) so positive
+  always means local rates above USD. Verified cross-section economically correct
+  (TRY ~+34%, BRL ~+9%, CHF ~−4%, HKD/SAR pegs ≈ 0). USDDKK forward exists even though
+  Denmark has no options surface. The findatapy fx-forwards grid's ROOTS are good.
+
+## 2026-06-12 — ECO surprise fields work over BDH; findatapy GDP tickers mostly dead (ASADO)
+Finding: `ACTUAL_RELEASE` and `BN_SURVEY_MEDIAN` pull full history via plain BDH on ECO release
+  tickers (no NEWS/ECO terminal scrape needed). Survey medians generally start ~2015.
+  The findatapy all-econ grid is reliable for CPI YoY / unemployment / Markit PMI tickers, but
+  its GDP tickers are nearly all dead or renamed — probe live before trusting. Rebuilt GDP map
+  (17 countries with BOTH fields) lives in ASADO `scripts/loop/collect_eco_surprise_bbg.py`.
+  Notable: Poland unemployment = `POUER Index` (UMRTPL dead); no survey-carrying GDP release
+  ticker exists for CA/CL/DK/IN/IT/NL/PH/CH/TW/TH/TR; no survey unemployment for DK/FR/ES/TH/TR.
+
+## 2026-06-12 — 1Y CDS by tenor substitution; 2Y govt generics; GEBR2Y is dead (ASADO)
+Finding: Replacing `5Y` with `1Y` in a verified 5Y CDS ticker string yields a quoted 1Y contract
+  for 18 of 20 ASADO CDS countries (exceptions: Poland, Vietnam — no 1Y quote). The 5Y−1Y slope
+  inverting = imminent-distress pricing. 2Y govt generics follow the same families as 10Y
+  (GT[CCY]2Y Govt with YLD_YTM_MID, GDBR2/GJGB2/GACGB2-style `* Index` with PX_LAST). Brazil's
+  `GEBR2Y Index` is DEAD — use `GTBRL2Y Govt` + `YLD_YTM_MID`.
+
+## 2026-06-12 — Deep-research sweep #2: BSRCH service, intraday RTH-only TRADE bars, override gotchas (web research)
+Finding 1 — BSRCH (saved SRCH searches + BI templates) runs over `//blp/exrsvc` with an
+`ExcelGetGridRequest`, NOT //blp/refdata. Domain="FI:SRCHEX.@COCO" style; overrides LIMIT
+(set ~20000 to avoid ReachMax truncation) and BIKEY (for BI: templates). This is the ONLY
+API route to fixed-income/commodity SRCH results. Reference impl: polars-bloomberg bsrch().
+Finding 2 — IntradayBarRequest with eventType=TRADE returns REGULAR-HOURS bars only; for
+pre/post-market you must pull BID/ASK event types (and they're slow, >10s). One security per
+request — no batch form. Bar timestamps come back in UTC.
+Finding 3 — Override gotchas: date override values must be YYYYMMDD strings (ISO dashes fail);
+REFERENCE_DATE on Curncy = as-of-date BDP; MLI_DATE on ML/ICE index tickers = point-in-time
+index analytics (e.g. MLI_OAS history) via repeated BDP — a backdoor history for fields with
+no BDH series; EQY_FUND_CRNCY + CRNCY_ADJ_PX_LAST = currency-converted price in one call.
+Finding 4 — Libraries worth copying from: MarekOzana/polars-bloomberg (modern, bsrch+bdib+bql
+typed parsing) and matthewgilbert/blp (beqs with PiTDate, services map).
+Artifacts: external/pdf/blpapi-core-developer-guide.pdf (v1.6 2016 — §13 intraday, §15.7 BEQS).
+Updated: data-catalog.md (BSRCH section, intraday gotchas, override examples), external-sources.md.
