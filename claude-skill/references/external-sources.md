@@ -67,6 +67,9 @@ Re-fetch from the URLs below if they go stale.
 - Generic university LibGuides (Yale/BU/Duke) — BDP/BDH basics we already have
 
 ## Known gaps no public source fills
+- `help.bquant.blpprofessional.com/bql/data-items/{CODE}` (official per-field BQL docs) is
+  **auth-gated behind Bloomberg SSO** (302 → bsso.blpprofessional.com) — verified 2026-06-12.
+  Use `external/bql_data_items.parquet` + FLDS<GO> instead.
 - No public doc on ECO ticker *construction* syntax (terminal-only via ECST<GO>) — our
   proven-tickers.md country maps are better than anything public. Treat as a moat.
 - No newer public schema appendix than the 2014 v2.54 guide — current schemas only via the
