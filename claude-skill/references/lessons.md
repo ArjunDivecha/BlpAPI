@@ -354,3 +354,15 @@ bonds (BRAZIL/CHILE/TURKEY/KSA/...), and linkers (UKTI/SGBI/SPGBEI/MUDI/SACPI/TI
 Gotchas: Germany splits by maturity bucket (DBR=Bund, OBL=Bobl, BKO=Schatz); US notes/bonds
 root is just "T", bills "B"; govtListRequest returns individual bonds (parseky like
 "YR152043 Corp"), NOT generics — the root is in the `ticker` element.
+
+## 2026-06-12 — API-native research pass #4: catalog mining + live field tests (OpusBloomberg)
+Mined the 57k-field catalog thematically, live-tested top candidates (~15 hits):
+- ETF_SH_OUT_TICKER ✅ (SPY→SPYSO: BDH-able shares-outstanding series ticker — resolver
+  fields are a pattern: see also CDS_SPREAD_TICKER_5Y).
+- ETF_IMPLIED_LIQUIDITY ✅ live on SPY.
+- FOREIGN_INV_NET_AMOUNT/_TOTAL_BUYS/_TOTAL_SELLS ✅ on TAIWAN stocks only (TSMC verified;
+  None on Korea stocks and on indices) — per-stock foreign flow, new capability vs ASADO's
+  exchange-level aggregates.
+- AGGREGATED_FUND_FLOW value None but _DATE populates — override/entitlement question, open.
+- IMPLIED_BORROW*, EBITDA_SURP* — None on tested names over this setup; don't assume access.
+Mining gotcha: regex "axe" matches "tAXEs" — descriptions need word boundaries.
