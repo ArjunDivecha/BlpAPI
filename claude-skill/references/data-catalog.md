@@ -12,8 +12,16 @@ doubt verify via the field search service (see below) — entitlements vary.
 | `//blp/bqlsvc` | BQL queries (screening, holdings, point-in-time) — **needs EXCEL unlock**, see bql.md | `sendQuery` |
 | `//blp/apiflds` | Field discovery (FLDS<GO> equivalent), 24,000+ fields | `FieldSearchRequest`, `FieldInfoRequest`, `FieldListRequest`, `CategorizedFieldSearchRequest` |
 | `//blp/instruments` | Security/ticker discovery (SECF<GO> equivalent) | `instrumentListRequest`, `curveListRequest`, `govtListRequest` |
-| `//blp/mktdata` | Real-time/delayed streaming subscriptions | subscription topics |
+| `//blp/mktdata` | Real-time/delayed streaming subscriptions (per-sub `interval=N` → server-side N-second conflation) | subscription topics |
 | `//blp/tasvc` | Technical-analysis studies (DMI, MACD…) | `studyRequest` |
+| `//blp/exrsvc` | Saved SRCH searches + BI grids (=BSRCH) | `ExcelGetGridRequest` |
+| `//blp/mktvwap` | Real-time VWAP subscriptions | subscription topics |
+| `//blp/mktbar` | Real-time streaming OHLC bars | subscription topics |
+| `//blp/mktdepthdata` | L2 order book — **B-PIPE only**, not DAPI | subscription topics |
+| `//blp/mktlist` | Option/futures chains — **B-PIPE only**, not DAPI | chain requests |
+
+Machine-readable master copy of this map (every service URI + operation, maintained by xbbg
+with codegen): `external/xbbg_bloomberg_services.toml`.
 
 ## The yellow-key universe — ticker construction
 

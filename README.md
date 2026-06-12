@@ -18,15 +18,19 @@ Bloomberg BLPAPI connection library for macOS via Parallels.
 ## Knowledge Base (claude-skill/references/)
 
 Built 2026-06-11 by mining all Bloomberg-using repos (13F, ASADO, 200-week-quality,
-BloomEconomicBook, Market Top, BloombergGPT) plus external documentation:
+BloomEconomicBook, Market Top, BloombergGPT) plus external documentation; substantially
+expanded 2026-06-12 via a multi-source deep-research push (see
+`outputs/deep-research-report-2026-06-12.md`, local only):
 
-- `data-catalog.md` — what data exists: services map, yellow-key ticker construction, request types, field/ticker discovery
+- `data-catalog.md` — what data exists: full services map (incl. BSRCH `//blp/exrsvc`, technical-analysis `//blp/tasvc`), yellow-key & futures roll-ticker construction, request types, overrides catalog, field/ticker discovery
 - `fields.md` — proven field mnemonics by category + naming gotchas (DVD_YILD!, FISCAL periodicity, …)
-- `proven-tickers.md` — verified ticker maps: 34-country bond yields/CDS/OIS/WIRP/PMI/M2/ECFC/ETFs, vol & credit indices
+- `proven-tickers.md` — verified ticker maps: 34-country bond yields/CDS/OIS/WIRP/PMI/M2/ECFC/ETFs, FX forwards/NDFs, vol & credit indices (+ flagged unverified candidates: CDX/iTraxx)
 - `bql.md` — BQL over blpapi: the EXCEL unlock, grammar, screening, holdings, point-in-time, capacity rules
-- `limits.md` — condensed quota rules and real-world budgets
+- `bql-extended.md` — verified BQL parameter names (yield_type/duration_type/spread_type), CDS/curves/ratings/returns/axes/segments patterns, 27 verified test queries, 50+ function catalog
+- `limits.md` — condensed quota rules, real-world budgets, community batch-size heuristics
 - `lessons.md` — **append-only lessons log** (the learning mechanism: every new gotcha gets appended here)
 - `repo-index.md` — where the working Bloomberg code lives across repos
+- `external-sources.md` + `external/` — curated & archived external artifacts: 2,500-item BQL field-popularity parquet, Bloomberg services-map toml (from xbbg), BLPAPI developer guides (2.54 + Core v1.6), BQL factsheets, exchange/econ/FX-vol ticker CSVs, offline BQL GitBook
 
 ## Usage From This Repo
 

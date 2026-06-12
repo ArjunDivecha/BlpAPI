@@ -280,3 +280,16 @@ throttle for any future streaming work (SO 78348446).
 Finding 3 — Mao GitBook is agent-queryable: GET <page>.md?ask=<question> returns an answer
 with excerpts. Archived the BQL pages offline (external/bql-gitbook/) + the general BQL
 FactSheet PDF.
+
+## 2026-06-12 — Deep-research sweep #6: services-map toml, BDH many-fields gotcha, docs sync (web research)
+Finding 1 — xbbg's `defs/bloomberg.toml` is a maintained machine-readable master map of ALL
+Bloomberg service URIs + operations (archived as external/xbbg_bloomberg_services.toml).
+New services catalogued from it: //blp/mktvwap (real-time VWAP), //blp/mktbar (streaming
+OHLC bars), //blp/mktdepthdata and //blp/mktlist (both B-PIPE-only — NOT reachable over our
+DAPI bridge; don't waste time trying). Also confirms curveListRequest/govtListRequest on
+//blp/instruments. Our archived xbbg exchanges.toml is still current (diff-verified).
+Finding 2 — BDH with many fields (>~12) + long history can silently return NA for a subset
+of fields (Rblpapi #235; field count × history length interaction). Keep BDH field counts
+small per request when pulling long history — matches our 1-field hist_batch design.
+Finding 3 — Docs synced: CLAUDE.md + README.md knowledge-base sections now list
+bql-extended.md, external-sources.md, and the new artifacts.

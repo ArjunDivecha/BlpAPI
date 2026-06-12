@@ -8,7 +8,7 @@ This repo is the Bloomberg data access layer for all of Arjun's repos (ASADO and
 
 ## Knowledge base — claude-skill/references/
 
-The general-purpose Bloomberg knowledge corpus (built 2026-06-11 from all Bloomberg-using repos + external docs). Before any Bloomberg data task, read the relevant file: `data-catalog.md` (what exists, services, ticker construction), `fields.md` (proven mnemonics + gotchas), `proven-tickers.md` (verified 34-country macro/ETF/index ticker maps), `bql.md` (EXCEL unlock, grammar, capacity), `limits.md` (quota rules), `lessons.md` (append-only gotcha log), `repo-index.md` (working code across repos).
+The general-purpose Bloomberg knowledge corpus (built 2026-06-11 from all Bloomberg-using repos + external docs; expanded 2026-06-12 via deep web research). Before any Bloomberg data task, read the relevant file: `data-catalog.md` (what exists, all services incl. BSRCH/tasvc, ticker/override construction), `fields.md` (proven mnemonics + gotchas), `proven-tickers.md` (verified 34-country macro/ETF/index ticker maps), `bql.md` (EXCEL unlock, grammar, capacity), `bql-extended.md` (verified BQL parameter names, CDS/curves/ratings/axes patterns, 27 test queries), `limits.md` (quota rules), `lessons.md` (append-only gotcha log), `repo-index.md` (working code across repos), `external-sources.md` (archived artifacts in `external/`, incl. the 2,500-item BQL field parquet and the Bloomberg services-map toml).
 
 **Learning rule:** every newly discovered gotcha, workaround, or verified ticker gets APPENDED to `references/lessons.md` (dated, with repo + fix) in the same session it's learned; broadly useful facts also get folded into the relevant reference file.
 
