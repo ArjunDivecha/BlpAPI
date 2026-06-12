@@ -1,8 +1,18 @@
 # Bloomberg Field Reference — Proven Fields by Category
 
 Fields marked ✅ are confirmed working in Arjun's repos (source repo in parentheses).
-Larger curated catalogs: `BloombergGPT/Production Data/Bloomberg Master Field List.xlsx` (3,674
-fields), `Comprehensive_Bulk_Fields.xlsx` (530+ BDS fields).
+
+**Field discovery, offline-first:** the FULL catalog — 57,126 fields with descriptions,
+datatypes, categories, and per-field override lists, harvested from //blp/apiflds — lives at
+`external/bloomberg_field_catalog.parquet`. Search it BEFORE any live FieldSearchRequest:
+```python
+import pandas as pd
+df = pd.read_parquet(".../claude-skill/references/external/bloomberg_field_catalog.parquet")
+df[df.description.str.contains("short interest", case=False)][["mnemonic","description","datatype","overrides"]]
+```
+Other curated catalogs: `BloombergGPT/Production Data/Bloomberg Master Field List.xlsx` (3,674
+fields), `Comprehensive_Bulk_Fields.xlsx` (530+ BDS fields), `external/bql_data_items.parquet`
+(2,500 most-used BQL items).
 
 ## Field naming gotchas (memorize these)
 

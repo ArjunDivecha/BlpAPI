@@ -321,3 +321,17 @@ outputs/discovery/discovery_results.json. Verdicts:
    - BFIX guess EURUSDT150 BFIX Curncy INVALID — format still unknown.
 6. Field gem discovered in the apiflds sample: CDS_SPREAD_TICKER_5Y (String) returns an
    issuer's 5Y CDS ticker — programmatic issuer→CDS resolution without guessing roots.
+
+## 2026-06-12 — API-native research pass #2: full field catalog + curve catalog harvested (OpusBloomberg, live)
+Run: research/bloomberg_harvest.py (metadata-only, ZERO data-quota cost, ~25 min).
+Finding 1 — //blp/apiflds CategorizedFieldSearchRequest swept with ~80 searchSpecs yields
+57,126 UNIQUE FIELDS (227,646 field×category records, 2,034 categories; 177k records carry
+the per-field override ID lists). Far beyond the "24,000+" public estimate. Archived as
+external/bloomberg_field_catalog.parquet — field discovery is now offline-first (fields.md
+has the lookup snippet). Rebuild/refresh any time: it's quota-free.
+Finding 2 — //blp/instruments curveListRequest swept over 34 T2 countries + 9 curve-type
+keywords yields 1,555 unique curve tickers across 74 countries (sovereign actives YCGT*,
+BVAL BVIS*/BVSC*, swap YCSW*, muni, credit, inflation) with country/currency/curveid.
+Archived as external/bloomberg_curves_catalog.csv — feeds BQL curveMembers() directly.
+Finding 3 — Union-of-many-overlapping-searchSpecs is the right harvest pattern: each spec
+returns a capped result set, but ~80 broad+narrow specs converge on the full catalog.
