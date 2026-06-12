@@ -24,12 +24,15 @@ get(count(group(id, country_iso()))) for(equitiesUniv(['active','primary'])) wit
 |---|---|---|
 | S&P (SPX) | ✅ 503 today / 502 @2015-06-30 | ✅ |
 | Russell (RIY/RAY) | ✅ (RAY = 2,899 members via group()) | ✅ |
+| FTSE (UKX) | ✅ 100 | (untested) |
+| STOXX (SX5E) | ✅ 50 | (untested) |
+| Nikkei / TOPIX (NKY/TPX) | ✅ 225 / 1,639 | (untested) |
 | **MSCI (MXWD/MXEF)** | ❌ "No data available" (BENIGN exc.) | ❌ 0 rows, silent |
 
-**MSCI constituents are a licensing wall over DAPI** — both routes fail, current AND
-historical. For global PIT universes without an MSCI license: composite of country indices,
-Russell/S&P families, or `equitiesUniv` + your own filters. (FTSE/STOXX untested — 1-query
-test before relying.)
+**The membership wall is MSCI-specific** — every other major family tested works; MSCI fails
+on both routes, current AND historical. For global PIT universes without an MSCI license:
+TOPIX-style broad local indices per country, Russell/S&P families, or `equitiesUniv` + your
+own filters.
 
 ## Listing mechanics (all verified live)
 

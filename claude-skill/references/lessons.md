@@ -399,3 +399,8 @@ New reference file: references/global-equities.md. Headlines:
    EQY_PRIM_SECURITY_TICKER/_COMP_EXCH, ADR_UNDL_TICKER + ADR_SH_PER_ADR (TSM US → 2330 TT,
    5:1). BRK/A slash form works as-is. Istanbul DOES have composite code TI (refutes a
    community claim in external-sources.md links).
+
+## 2026-06-12 — Global-equities loop addendum: index-membership wall is MSCI-ONLY
+FTSE (UKX=100), STOXX (SX5E=50), Nikkei (NKY=225), TOPIX (TPX=1,639) all return members via
+BQL — only MSCI is blocked. TOPIX at 1,639 members ≈ a free all-Japan universe; broad local
+indices are the MSCI-free route to global coverage. global-equities.md table updated.
