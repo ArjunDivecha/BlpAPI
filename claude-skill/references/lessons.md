@@ -267,3 +267,16 @@ ASADO collect_eco_surprise_bbg.py remain authoritative. Same-day parallel ASADO 
 independently verified FX NDF roots ([ROOT]3M Curncy), 1Y CDS tenor substitution, and ECO
 ACTUAL_RELEASE/BN_SURVEY_MEDIAN history — superseding the web-sourced versions of those.
 Artifact: full Gemini DR report archived at external/gemini-dr-bloomberg-sources-2026-06-12.md.
+
+## 2026-06-12 — Deep-research sweep #5: tasvc studyRequest element paths, subscription conflation, BQL GitBook archived (web research)
+Finding 1 — //blp/tasvc studyRequest exact element paths extracted from xbbg's live-tested
+Rust example (crates/xbbg-core/examples/tasvc.rs): priceSource.securityName,
+priceSource.dataRange.historical.{startDate,endDate,periodicitySelection}, and one
+studyAttributes.<study>StudyAttributes group per indicator (smavg: period+priceSourceClose;
+rsi: period+priceSourceClose). Now in data-catalog.md as a copyable shape.
+Finding 2 — Real-time subscriptions (//blp/mktdata) accept an `interval=N` option per
+subscription → Bloomberg conflates ticks into N-second summary updates server-side. The
+throttle for any future streaming work (SO 78348446).
+Finding 3 — Mao GitBook is agent-queryable: GET <page>.md?ask=<question> returns an answer
+with excerpts. Archived the BQL pages offline (external/bql-gitbook/) + the general BQL
+FactSheet PDF.

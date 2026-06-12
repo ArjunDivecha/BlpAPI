@@ -142,10 +142,23 @@ req.set("Domain", "FI:SRCHEX.@COCO")        # "FI:<your saved SRCH name>" or exa
 
 ### Technical Analysis Service (//blp/tasvc) — server-side studies
 Run SMAVG/RSI/MACD-style studies server-side instead of pulling raw history and computing
-locally: `studyRequest` with a `studyAttributes` element (Historical EOD study, Intraday bar
-study, Real-time study). Docs: §5.17–5.20 of `external/pdf/blpapi-core-developer-guide.pdf`
-and §7.8 of the 2.54 guide. Modern implementation: **xbbg ≥ v0.11 (Jan 2026) added a
-`technical` API ("BTA support")** — copy from there rather than hand-rolling. Alternative for
+locally. Request type `studyRequest`; exact element paths (from xbbg's live-tested example,
+`crates/xbbg-core/examples/tasvc.rs`):
+```python
+svc = session.getService("//blp/tasvc")
+req = svc.createRequest("studyRequest")
+# price source (historical EOD variant):
+#   priceSource.securityName                                = "ES1 Index"
+#   priceSource.dataRange.historical.startDate              = "20260117"   (YYYYMMDD)
+#   priceSource.dataRange.historical.endDate                = "20260216"
+#   priceSource.dataRange.historical.periodicitySelection   = "DAILY"
+# study (one *StudyAttributes group per indicator):
+#   studyAttributes.smavgStudyAttributes.period              = 20
+#   studyAttributes.smavgStudyAttributes.priceSourceClose    = "PX_LAST"
+#   — or — studyAttributes.rsiStudyAttributes.period/priceSourceClose for RSI, etc.
+```
+Docs: §5.17–5.20 of `external/pdf/blpapi-core-developer-guide.pdf` and §7.8 of the 2.54
+guide. Modern implementation: **xbbg ≥ v0.11 (Jan 2026) "BTA support"**. Alternative for
 breadth-style work: BQL `smavg(period=200)` (see bql.md PIT-breadth pattern).
 
 ### HistoricalDataRequest options (Excel BDH ↔ API elements)
