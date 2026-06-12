@@ -366,3 +366,17 @@ Mined the 57k-field catalog thematically, live-tested top candidates (~15 hits):
 - AGGREGATED_FUND_FLOW value None but _DATE populates — override/entitlement question, open.
 - IMPLIED_BORROW*, EBITDA_SURP* — None on tested names over this setup; don't assume access.
 Mining gotcha: regex "axe" matches "tAXEs" — descriptions need word boundaries.
+
+## 2026-06-12 — API-native research pass #5 (final): closures + BSRCH BI-domain confirmation (OpusBloomberg)
+1. AGGREGATED_FUND_FLOW: CLOSED as dead over this setup — None via BDP and BDH on SPY, None
+   on FCNTX, no documented overrides in the 57k catalog. `FUND_FLOW` is the working field
+   (FCNTX verified: −1541.77).
+2. BFIX fixing-ticker format: NOT discoverable via instrumentListRequest (name search only
+   surfaces an ETF coincidentally named BFIX). Needs Terminal BFIX<GO>/FXFM — remains a
+   known gap; don't retry via API.
+3. BSRCH example domains: `comdty:weather` (overrides location=KNYC, model=actuals) returns
+   356 records of station observations (temp/wind/humidity columns) — the BI grid layer is
+   fully functional over the bridge. `COMDTY:NGFLOW` responds but 0 records without
+   pipeline-specific overrides.
+Loop conclusion: passes now yield closures, not capabilities — in-Bloomberg research loop
+ended at the drop-off point. 5 API-native passes total; ~90 quota hits all-in.

@@ -151,7 +151,7 @@ pulled with PX_LAST — full verified per-country maps in proven-tickers.md.
 | `ETF_SH_OUT_TICKER` | ✅ | String resolver: SPY → `SPYSO` — BDH that ticker for shares-outstanding history |
 | `ETF_IMPLIED_LIQUIDITY` | ✅ | live value on SPY (61.4M shares) — LQA-derived tradability |
 | `FOREIGN_INV_NET_AMOUNT` / `_TOTAL_BUYS` / `_TOTAL_SELLS` | ✅ Taiwan only | **Per-stock foreign-investor flow** — works on TT equities (TSMC verified), returns None on KS equities and on indices. Stock-level complement to ASADO's exchange aggregates (TAFINET etc.) |
-| `AGGREGATED_FUND_FLOW` (+`_DATE`) | ⚠️ partial | DATE returns (2026-06-11) but value None on SPY — likely needs an override or entitlement; investigate before relying |
+| `AGGREGATED_FUND_FLOW` (+`_DATE`) | ✗ CLOSED | value None on SPY (BDP+BDH) and FCNTX; no overrides documented in catalog. Use `FUND_FLOW` instead — verified live on FCNTX (−1541.77) |
 | `IMPLIED_BORROW`, `IMPLIED_BORROW_COST` | ✗ as tested | None on AAPL/EWY over this setup |
 | `EBITDA_SURP_PERCENT` & SURP family | ✗ as tested | None on AAPL (may need earnings-window context) |
 | `CDS_SPREAD_TICKER_5Y` | ✅ concept | String resolver: issuer → 5Y CDS ticker (solves the JPM→JPMCC root problem) |
