@@ -380,3 +380,22 @@ Mining gotcha: regex "axe" matches "tAXEs" — descriptions need word boundaries
    pipeline-specific overrides.
 Loop conclusion: passes now yield closures, not capabilities — in-Bloomberg research loop
 ended at the drop-off point. 5 API-native passes total; ~90 quota hits all-in.
+
+## 2026-06-12 — Global-equities loop (4 iterations, live): universe sized, MSCI wall, listing fields, JSON-string gotcha (OpusBloomberg)
+New reference file: references/global-equities.md. Headlines:
+1. ⚠️ **blpapi 3.25 bqlsvc gotcha: msg.toPy() on the `result` message returns a JSON STRING,
+   not a dict** — json.loads() it. isinstance(py, dict) checks silently swallow ALL results
+   (cost us three phantom-empty runs before diagnosis). bql.md parsing note predates this.
+2. CORRECTION to today's earlier "pass #1" entry: the five BQL probe "OK" verdicts were
+   vacuous (unparsed payloads). Now re-verified WITH data: cds_spread=41bp (JPM 5Y);
+   axes=21 SEB bond rows; calendar=44 US releases; curve 5Y=4.212; group(px_last) on
+   RAY=2,899 rows. All genuinely work.
+3. equitiesUniv(['active','primary']) = 99,102 equities / 169 countries (one cached BQL
+   count; per-country CSV archived at external/equities_by_country.csv).
+4. **MSCI constituents are a licensing wall over DAPI**: members('MXWD'/'MXEF') →
+   "No data available" (current AND PIT), INDX_MEMBERS → 0 rows silent. S&P + Russell PIT
+   membership verified working (SPX 503 today / 502 @2015-06-30).
+5. Listing-mechanics fields all verified: ID_MIC_PRIM_EXCH, COMPOSITE_EXCH_CODE,
+   EQY_PRIM_SECURITY_TICKER/_COMP_EXCH, ADR_UNDL_TICKER + ADR_SH_PER_ADR (TSM US → 2330 TT,
+   5:1). BRK/A slash form works as-is. Istanbul DOES have composite code TI (refutes a
+   community claim in external-sources.md links).
