@@ -293,3 +293,31 @@ of fields (Rblpapi #235; field count × history length interaction). Keep BDH fi
 small per request when pulling long history — matches our 1-field hist_batch design.
 Finding 3 — Docs synced: CLAUDE.md + README.md knowledge-base sections now list
 bql-extended.md, external-sources.md, and the new artifacts.
+
+## 2026-06-12 — API-native research pass #1: every probed capability WORKS over the DAPI bridge (OpusBloomberg, live audit)
+Run: research/bloomberg_discovery.py (~45 hits + 5 BQL queries). All results in
+outputs/discovery/discovery_results.json. Verdicts:
+1. BQL over //blp/bqlsvc with EXCEL unlock — ALL probes OK through the Parallels bridge:
+   cds('JPM US Equity', tenor=5Y); axes() with bondsuniv filter; calendar(type=
+   ECONOMIC_RELEASES) for('US Country'); curveMembers(['YCGT0025 Index']); and the
+   get(group(px_last)) big-response fix on members('RAY Index') (3000-name universe).
+2. BSRCH via //blp/exrsvc ExcelGetGridRequest — WORKS over the bridge (FI:SRCHEX.@COCO,
+   LIMIT override). First confirmed use through this setup.
+3. //blp/instruments curveListRequest/govtListRequest/instrumentListRequest — all WORK
+   over DAPI. curveListRequest returns curve ticker + description + country + currency +
+   curveid + type: a systematic curve-discovery engine (sample: outputs/discovery/
+   curve_list.csv). Note: maxResults capped the reply at 10 — paginate/raise for harvests.
+4. CategorizedFieldSearchRequest harvested 1,795 field records from ONE searchSpec
+   ("credit default swap") including per-field override ID lists — a full ~24k-field
+   catalog harvest is feasible and costs no data quota.
+5. Candidate audit verdicts (promoted into proven-tickers.md):
+   - CDX/iTraxx all ALIVE incl. GEN and S<n> forms and the ITRXEBE Curncy alias.
+   - ⚠️ CDX HY quotes in PRICE points (108.25), not spread bp — don't mix conventions.
+   - ⚠️ Single-name CDS roots ≠ equity tickers sometimes: JPM CDS USD SR 5Y D14 Corp is
+     INVALID (root is JPMCC). Use field CDS_SPREAD_TICKER_5Y or BQL cds() to resolve.
+   - Custom-roll futures grammar VERIFIED: CL1 R:03_0_N Comdty and C 5 A:00_0_N Comdty
+     both resolve (Generic 1st/5th with explicit roll params).
+   - CME FX futures roots ECA/JYA/BPA/ADA all ALIVE.
+   - BFIX guess EURUSDT150 BFIX Curncy INVALID — format still unknown.
+6. Field gem discovered in the apiflds sample: CDS_SPREAD_TICKER_5Y (String) returns an
+   issuer's 5Y CDS ticker — programmatic issuer→CDS resolution without guessing roots.

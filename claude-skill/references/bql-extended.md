@@ -3,6 +3,10 @@
 Source: sbctreasury/bloomberg-mcp (MIT), 17 reference files + 27 verified test queries.
 Integrated 2026-06-12. Complements `bql.md` (EXCEL unlock, capacity, fund screening patterns).
 
+✅ **Verified over OUR DAPI bridge (live audit 2026-06-12):** `cds()`, `axes()`,
+`calendar(type=ECONOMIC_RELEASES)`, `curveMembers()`, and the `group()` big-response fix all
+work through the Parallels connection with the EXCEL unlock (`research/bloomberg_discovery.py`).
+
 ---
 
 ## CRITICAL SYNTAX CORRECTIONS (verified against live Bloomberg)

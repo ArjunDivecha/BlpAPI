@@ -190,21 +190,34 @@ TRY ~+34% ann. carry, BRL ~+9%, CHF ~−4%, HKD/SAR ≈ 0.
 - CME FX **futures** roots (unverified): EUR/USD=ECA, JPY/USD=JYA, GBP/USD=BPA, AUD/USD=ADA
   (+month/year code); calendar spread = legs concatenated, e.g. `ECU4ECZ4 Curncy`.
 
-## Corporate single-name CDS & credit indices (web research 2026-06-12 — ⚠️ UNVERIFIED candidates, 1-security test before batch)
-
-Single-name corporates use the same grammar as the verified sovereign table above:
-`[TICKER] CDS [CCY] SR [TENOR] [SOURCE] Corp` — e.g. `MS CDS USD SR 5Y CBVAL Corp` (Morgan Stanley).
+## Corporate single-name CDS & credit indices (VERIFIED via live API audit 2026-06-12)
 
 Credit index (CDX / iTraxx) grammar: `[FAMILY] [GRADE/REGION] CDSI [GEN|S<n>] [TENOR] Corp`
+— all verified alive with live prints:
 ```
-ITRX EUR CDSI GEN 5Y Corp     iTraxx Europe, generic on-the-run 5Y
-CDX IG CDSI GEN 5Y Corp       CDX NA Investment Grade, on-the-run
-CDX HY CDSI GEN 5Y Corp       CDX NA High Yield, on-the-run
-CDX IG CDSI S12 5Y Corp       a specific series (S12) instead of GEN
-ITRXEBE Curncy                alias form — Corp/Curncy keys sometimes interchangeable for
-                              credit indices depending on pricing source
+ITRX EUR CDSI GEN 5Y Corp     iTraxx Europe on-the-run 5Y          (52.2 bp)
+CDX IG CDSI GEN 5Y Corp       CDX NA Investment Grade on-the-run   (50.5 bp)
+CDX HY CDSI GEN 5Y Corp       CDX NA High Yield on-the-run         (108.25 — ⚠️ PRICE points,
+                                                                    not bp: CDX HY quotes on price)
+ITRX EUR CDSI S43 5Y Corp     specific series form (S43) verified  (40.9)
+ITRXEBE Curncy                alias form verified — same print as the Corp GEN ticker
 ```
 GEN rolls to the new series each March/September — continuous history but with roll jumps.
+
+Single-name corporates use the sovereign grammar `[ROOT] CDS [CCY] SR [TENOR] [D14] Corp`:
+- `MS CDS USD SR 5Y D14 Corp` verified (55 bp).
+- ⚠️ **The CDS root is NOT always the equity ticker**: `JPM CDS USD SR 5Y D14 Corp` is
+  INVALID — JPMorgan's root is `JPMCC` (ticker `CJPM1U5 Curncy` also exists). Resolve the
+  root programmatically with the `CDS_SPREAD_TICKER_5Y` field (String, on the equity), or
+  use BQL `cds('JPM US Equity', tenor=5Y)` — verified working over this bridge.
+
+## CME FX futures (VERIFIED via live API audit 2026-06-12)
+```
+ECA Curncy = EUR/USD front future   JYA Curncy = JPY/USD   BPA Curncy = GBP/USD
+ADA Curncy = AUD/USD                (all resolved to Jun26 front at audit time)
+```
+BFIX fixing tickers: format still unknown — `EURUSDT150 BFIX Curncy` is INVALID; discover
+via SECF<GO> before use.
 
 ## Sovereign 1Y CDS (ASADO, verified 2026-06-12, tenor substitution)
 

@@ -64,6 +64,7 @@ Eleven yellow keys: Govt, Corp, Mtge, M-Mkt, Muni, Pfd, Equity, Comdty, Index, C
 - **Custom-roll term-structure tickers** (what GFUT<GO> settings encode):
   `<root> <N> <roll_type>:<roll_days><roll_months>_<roll_adjustment> Comdty`
   e.g. `C 5 A:00_0_N Comdty` = corn 5th generic, roll type A, no offset, no adjustment.
+  ✅ Grammar VERIFIED live 2026-06-12 (`CL1 R:03_0_N Comdty` and `C 5 A:00_0_N Comdty` both resolve).
   Roll types: A (with active), B (at best), D (fixed day), F (first notice), N (relative to
   expiry), O (at open interest crossover), R (relative to delivery). Roll adjustments:
   D (difference), N (none), R (ratio), W (weighted). Terminal docs: `GFUT<GO>`,
@@ -147,6 +148,8 @@ req.set("Domain", "FI:SRCHEX.@COCO")        # "FI:<your saved SRCH name>" or exa
 - Equivalent to Excel `=BSRCH(...)`. Reference implementation: `MarekOzana/polars-bloomberg`
   `BQuery.bsrch()` (see external-sources.md).
 - This is the only API route to commodity/FI SRCH results — there is no "BondsScreenRequest".
+- ✅ **Verified working over the Parallels DAPI bridge 2026-06-12** (FI:SRCHEX.@COCO smoke
+  test) — see lessons.md and `research/bloomberg_discovery.py` Phase E.
 
 ### Technical Analysis Service (//blp/tasvc) — server-side studies
 Run SMAVG/RSI/MACD-style studies server-side instead of pulling raw history and computing
