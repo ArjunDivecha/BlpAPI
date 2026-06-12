@@ -39,3 +39,10 @@ Every Bloomberg-pulling script: (a) logs each call to an append-only quota CSV
 incrementally with atomic writes so runs are resumable, (c) skips already-fetched data,
 (d) backs up existing Bloomberg data before overwriting (timestamped copy — see global CLAUDE.md).
 Reference: `13F/scripts/quota_log.py`.
+
+## Community heuristics (web research 2026-06-12, corroborating university library guides)
+- Rule of thumb for bulk historical pulls: keep a single batch under **~5,000 rows × 40
+  columns** — community-established safe envelope, not an official number.
+- An `#N/A Limit` (monthly unique-securities) breach can disable data export for ALL users
+  on the terminal for the remainder of the calendar month — another reason quota errors are
+  STOP-not-retry.

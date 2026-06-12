@@ -45,6 +45,12 @@ Re-fetch from the URLs below if they go stale.
 - [liminfo Bloomberg reference](https://www.liminfo.com/reference/bloombergref) — searchable terminal-function + Excel-formula catalog.
 - [Michael Mao GitBook: BQL](https://michael-mao.gitbook.io/bloomberg/bql/bloomberg-query-language-bql) — best free BQL narrative (get/for/let, filter, aggregates, AOD).
 
+- [ArturSepp/BloombergFetch](https://github.com/ArturSepp/BloombergFetch) (MIT) — compact (~400-line)
+  quant-workflow shim: dividend histories, implied-vol surfaces, active futures-curve construction,
+  with corporate-action adjustment handling baked in. Copy patterns, not the dependency.
+- [kieranjwood/deepm](https://github.com/kieranjwood/deepm) — validated 50-asset macro ticker map
+  (short code → Bloomberg ticker across equities/rates/commodities, e.g. FB→FB1 Comdty US 5Y note)
+  + transaction-cost matrices in CSV. Useful cross-check for futures universes.
 - [MarekOzana/polars-bloomberg](https://github.com/MarekOzana/polars-bloomberg) (Apache-2.0) — the most
   modern wrapper (2024-25, actively maintained): clean `bql()` response parsing into typed DataFrames,
   `bdib()` intraday bars, and the **only documented `bsrch()` implementation** (//blp/exrsvc

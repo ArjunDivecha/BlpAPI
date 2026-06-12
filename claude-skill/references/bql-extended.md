@@ -17,6 +17,7 @@ These are the most common BQL errors — Bloomberg's error messages don't help:
 | `bondsUniv(COUNTRY='US', SECURITY_TYP='Corp')` | `bondsuniv(Active)` then `filter()` |
 | `rating(source=SP) >= 'AA-'` | `rating(source=SP).source_scale <= 4` |
 | `bondsUniv('active')` (capital U) | `bondsuniv(Active)` (lowercase, no quotes on Active) |
+| `get(px_last)` on a huge universe → "Response for px_last is too large" | wrap in `group()`: `get(group(px_last))` — aggregates server-side, compresses the series footprint |
 
 ---
 

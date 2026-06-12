@@ -247,3 +247,23 @@ weights, from sbctreasury) — offline BQL field discovery without burning a fie
 Artifacts: external/bql_data_items.parquet, external/pdf/ice-futures-on-bloomberg.pdf.
 Updated: data-catalog.md (Comdty roll construction), bql-extended.md (axes/segments/
 screenresults/response-shape), external-sources.md.
+
+## 2026-06-12 — Deep-research sweep #4 (Gemini Deep Research merge): credit-index tickers, BQL response-size fix, new repos
+Finding 1 — BQL "Error: Response for px_last is too large" on big universes (e.g. Russell
+2000 members) is mitigated by wrapping the item in group(): get(group(px_last)) aggregates
+server-side and compresses the series footprint below the cap.
+Finding 2 — Credit index ticker grammar (UNVERIFIED candidates, added to proven-tickers.md):
+ITRX EUR CDSI GEN 5Y Corp / CDX IG CDSI GEN 5Y Corp / S<n> for specific series; single-name
+corporates follow the same grammar as our verified sovereign CDS tickers (MS CDS USD SR 5Y
+CBVAL Corp). Corp/Curncy keys sometimes interchangeable for credit indices (ITRXEBE Curncy).
+Finding 3 — Quota heuristics corroborated: ~5,000 rows × 40 cols per batch community rule;
+a monthly-cap breach can lock data export for ALL users on the terminal for the month.
+Finding 4 — New reference repos: ArturSepp/BloombergFetch (vol-surface, futures-curve,
+dividend-history pull patterns with corporate-action handling); kieranjwood/deepm (validated
+50-asset macro ticker map + transaction-cost matrices in CSV).
+Note — Gemini's ECO country-prefix table (CN=Canada, MM=Mexico) CONFLICTS with our verified
+CPI/GDP maps (CA*, MX*) — not adopted; the verified per-series maps in proven-tickers.md and
+ASADO collect_eco_surprise_bbg.py remain authoritative. Same-day parallel ASADO session
+independently verified FX NDF roots ([ROOT]3M Curncy), 1Y CDS tenor substitution, and ECO
+ACTUAL_RELEASE/BN_SURVEY_MEDIAN history — superseding the web-sourced versions of those.
+Artifact: full Gemini DR report archived at external/gemini-dr-bloomberg-sources-2026-06-12.md.

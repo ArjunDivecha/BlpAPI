@@ -185,6 +185,26 @@ NDF roots:   BCN=BRL  KWN=KRW  NTN=TWD  IRN=INR  IHN=IDR  MRN=MYR  PPN=PHP  CHN=
 ```
 USDDKK forward works even though DKK has no options surface. Verified cross-section 2026-06:
 TRY ~+34% ann. carry, BRL ~+9%, CHF ~−4%, HKD/SAR ≈ 0.
+- BFIX benchmark fixings (spot/fwd/NDF, published every 30 min) exist as separate tickers —
+  prefer for valuation marks over noisy intraday spot. (web research, unverified)
+- CME FX **futures** roots (unverified): EUR/USD=ECA, JPY/USD=JYA, GBP/USD=BPA, AUD/USD=ADA
+  (+month/year code); calendar spread = legs concatenated, e.g. `ECU4ECZ4 Curncy`.
+
+## Corporate single-name CDS & credit indices (web research 2026-06-12 — ⚠️ UNVERIFIED candidates, 1-security test before batch)
+
+Single-name corporates use the same grammar as the verified sovereign table above:
+`[TICKER] CDS [CCY] SR [TENOR] [SOURCE] Corp` — e.g. `MS CDS USD SR 5Y CBVAL Corp` (Morgan Stanley).
+
+Credit index (CDX / iTraxx) grammar: `[FAMILY] [GRADE/REGION] CDSI [GEN|S<n>] [TENOR] Corp`
+```
+ITRX EUR CDSI GEN 5Y Corp     iTraxx Europe, generic on-the-run 5Y
+CDX IG CDSI GEN 5Y Corp       CDX NA Investment Grade, on-the-run
+CDX HY CDSI GEN 5Y Corp       CDX NA High Yield, on-the-run
+CDX IG CDSI S12 5Y Corp       a specific series (S12) instead of GEN
+ITRXEBE Curncy                alias form — Corp/Curncy keys sometimes interchangeable for
+                              credit indices depending on pricing source
+```
+GEN rolls to the new series each March/September — continuous history but with roll jumps.
 
 ## Sovereign 1Y CDS (ASADO, verified 2026-06-12, tenor substitution)
 
