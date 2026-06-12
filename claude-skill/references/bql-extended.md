@@ -313,6 +313,56 @@ get(ann_tot_return(calc_interval=range(-3Y,0D))) for('SPY US Equity')
 
 ---
 
+## Dealer Axes, Segments, Saved-SRCH-in-BQL (polars-bloomberg verified patterns)
+
+### axes() — live dealer axes with depth/size (FI liquidity read)
+```bql
+let(#ax=axes();)
+get(security_des, #ax)
+for(filter(bondsuniv(ACTIVE),
+    crncy()=='USD' and basel_iii_designation()=='Additional Tier 1' and country_iso()=='SE'))
+```
+Returns `#ax` = Y/N plus secondary columns ASK_DEPTH, BID_DEPTH, ASK_TOTAL_SIZE, BID_TOTAL_SIZE.
+Useful filters shown: `basel_iii_designation()`, `country_iso()`, `crncy()`.
+
+### screenresults() — run a saved Terminal SRCH inside a BQL for() clause
+```bql
+let(#dur=duration(duration_type=MODIFIED); #zsprd=spread(spread_type=Z);)
+get(name(), #dur, #zsprd)
+for(filter(screenresults(type=SRCH, screen_name='@COCO'),
+           ticker in ['SEB', 'SHBASS']))
+```
+Two distinct routes to saved searches: this (BQL, composable with filter/analytics) vs the
+BSRCH `//blp/exrsvc` ExcelGetGridRequest (raw grid; see data-catalog.md). Prefer BQL when you
+want analytics on the results in the same call.
+
+### segments() — segment-level fundamentals
+```bql
+let(#segment=segment_name();
+    #revenue=sales_rev_turn(fpt=q, fpr=range(2023Q3, 2024Q3));)
+get(#segment, #revenue)
+for(segments('GTN US Equity', type=reported, hierarchy=PRODUCT, level=1))
+```
+Note the short fundamental params: `fpt` (=FA_PERIOD_TYPE) and `fpr` (=FA_PERIOD_REFERENCE)
+accept quarter literals like `2023Q3`.
+
+### HY maturity wall — group by computed keys
+```bql
+let(#mv=sum(group(amt_outstanding(currency=USD),
+                  by=[year(maturity()), industry_sector()]));)
+get(#mv)
+for(members('LF98TRUU Index'))
+```
+`group(by=[...])` accepts a LIST of keys including computed ones (`year(maturity())`).
+
+### Response shape note (raw blpapi / wrappers)
+A BQL response is one table PER get-item (n items → n tables sharing ID/DATE columns), each
+with its own secondary columns (DATE, CURRENCY, REVISION_DATE, AS_OF_DATE, PERIOD_END_DATE,
+ORIG_IDS...). Join on ID (+DATE when time series). polars-bloomberg `BqlResult.combine()`
+is the reference implementation of this join.
+
+---
+
 ## Issuance & Market Sizing Fields
 
 For market-sizing BQL against `bondsuniv(Active)`:

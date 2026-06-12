@@ -50,8 +50,19 @@ Eleven yellow keys: Govt, Corp, Mtge, M-Mkt, Muni, Pfd, Equity, Comdty, Index, C
 ### Comdty
 - Generic Nth nearby: `CL1 Comdty` (WTI front, auto-rolls), `CO1` (Brent), `GC1` (gold), `NG1`
 - Most-active: `CLA Comdty`
-- Specific month: `CLZ6 Comdty` (month codes F G H J K M N Q U V X Z + year digit)
+- Specific month: `CLZ6 Comdty` (month codes F G H J K M N Q U V X Z + year digit;
+  F=Jan G=Feb H=Mar J=Apr K=May M=Jun N=Jul Q=Aug U=Sep V=Oct X=Nov Z=Dec)
 - Full chain via `bds("CL1 Comdty", "FUT_CHAIN")`
+- **Custom-roll term-structure tickers** (what GFUT<GO> settings encode):
+  `<root> <N> <roll_type>:<roll_days><roll_months>_<roll_adjustment> Comdty`
+  e.g. `C 5 A:00_0_N Comdty` = corn 5th generic, roll type A, no offset, no adjustment.
+  Roll types: A (with active), B (at best), D (fixed day), F (first notice), N (relative to
+  expiry), O (at open interest crossover), R (relative to delivery). Roll adjustments:
+  D (difference), N (none), R (ratio), W (weighted). Terminal docs: `GFUT<GO>`,
+  `DOCS #2072138<GO>`. Construction logic: pullit `futures_ticker()` + BBGsymbols `rolls`
+  dataset (see external-sources.md). Plain `CL1` uses your GFUT defaults — pin the roll
+  explicitly in production so results don't depend on terminal settings.
+- ICE energy contracts month-code/ticker sheet archived: `external/pdf/ice-futures-on-bloomberg.pdf`
 
 ## Finding tickers programmatically — //blp/instruments
 

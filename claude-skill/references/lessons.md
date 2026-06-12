@@ -227,3 +227,23 @@ Finding 4 — Libraries worth copying from: MarekOzana/polars-bloomberg (modern,
 typed parsing) and matthewgilbert/blp (beqs with PiTDate, services map).
 Artifacts: external/pdf/blpapi-core-developer-guide.pdf (v1.6 2016 — §13 intraday, §15.7 BEQS).
 Updated: data-catalog.md (BSRCH section, intraday gotchas, override examples), external-sources.md.
+
+## 2026-06-12 — Deep-research sweep #3: futures roll-ticker construction, BQL axes/segments/screenresults, BQL field-popularity parquet (web research)
+Finding 1 — Bloomberg custom-roll futures term-structure ticker format decoded:
+`<root> <N> <roll_type>:<roll_days><roll_months>_<roll_adjustment> Comdty`
+(e.g. `C 5 A:00_0_N Comdty`). Roll types A/B/D/F/N/O/R, adjustments D/N/R/W. Plain CL1
+follows the terminal's GFUT defaults — pin the roll explicitly in production. Source:
+pullit futures_ticker() + BBGsymbols rolls dataset; Terminal: GFUT<GO>, DOCS #2072138<GO>.
+Finding 2 — BQL verified patterns from polars-bloomberg docs: axes() returns live dealer
+axes with BID/ASK depth+size columns (FI liquidity); screenresults(type=SRCH,
+screen_name='@COCO') runs a saved SRCH *inside* a BQL for() (composable with filter and
+analytics — distinct from the //blp/exrsvc BSRCH grid route); segments() for segment-level
+fundamentals with fpt=q / fpr=range(2023Q3,2024Q3) quarter literals; group(by=[...]) takes
+a list of computed keys (year(maturity())) — the HY maturity-wall pattern.
+Finding 3 — BQL response shape: one table PER get-item, joined on ID (+DATE). Each table
+carries its own secondary columns (REVISION_DATE, AS_OF_DATE, PERIOD_END_DATE, ORIG_IDS).
+Finding 4 — Archived bql_data_items.parquet (2,500 most-used BQL data items with usage
+weights, from sbctreasury) — offline BQL field discovery without burning a field search.
+Artifacts: external/bql_data_items.parquet, external/pdf/ice-futures-on-bloomberg.pdf.
+Updated: data-catalog.md (Comdty roll construction), bql-extended.md (axes/segments/
+screenresults/response-shape), external-sources.md.

@@ -14,7 +14,7 @@ bonds — append ` Govt` and pull **YLD_YTM_MID** (PX_LAST there is the PRICE).
 ```
                 2Y            5Y            10Y           30Y
 Australia:      GACGB2        GACGB5        GACGB10       GACGB30
-Brazil:         GEBR2Y        GEBR5Y        GEBR10Y       —
+Brazil:         GTBRL2Y(Govt) GEBR5Y        GEBR10Y       —             (GEBR2Y dead 2026-06)
 Canada:         GCAN2YR       GCAN5YR       GCAN10YR      GCAN30YR
 Chile:          —             —             CLGB10Y       —             (NOT "CHILE10" — dead)
 China (A/H):    GCNY2YR       GCNY5YR       GCNY10YR      GCNY30YR
@@ -157,7 +157,9 @@ BBDXY Index — Bloomberg Dollar Spot, 2006+
 ## FX options surfaces (ASADO, verified all 36 tickers 2026-06-11, daily 2006+)
 
 Patterns (all `... Curncy`, PX_LAST): `[PAIR]V1M` = 1M ATM implied vol;
-`[PAIR]25R1M` = 25-delta 1M risk reversal (also works for 3M etc: V3M/25R3M untested).
+`[PAIR]25R1M` = 25-delta 1M risk reversal. Verified 2026-06-12 for all 24 pairs:
+`[PAIR]V1W` (1-week vol), `[PAIR]V3M` (3-month vol), `[PAIR]25B1M` (25-delta 1M butterfly).
+1W−3M term slope turning positive = stress priced NOW (imminent scheduled event).
 Works for ALL 24 T2 pairs including NDF Asia and the pegs:
 ```
 EURUSD GBPUSD AUDUSD USDJPY USDCAD USDCHF USDSEK USDBRL USDCLP USDMXN
@@ -170,6 +172,42 @@ USDPLN USDZAR USDTRY USDSAR
 - Peg-stress reads: USDHKD vol (2019 peak 1.5) and USDSAR vol/RR are near zero in calm times —
   do not z-score them against a floor of exactly 0 history without min-std guards.
 - No usable surface: DKK (EUR peg), VND (managed).
+
+## FX 3M outright forwards / NDFs (ASADO, verified 2026-06-12, `[ROOT]3M Curncy`, PX_LAST)
+
+⚠️ PX_LAST is the **OUTRIGHT forward** (same quote convention as spot), NOT forward points.
+Annualized carry = (fwd/spot − 1) × 4 × 100 (flip sign for USDXXX pairs → positive = local
+rates above USD).
+```
+Deliverable: root = the pair itself (EURUSD3M, USDJPY3M, USDMXN3M, USDDKK3M, ...)
+NDF roots:   BCN=BRL  KWN=KRW  NTN=TWD  IRN=INR  IHN=IDR  MRN=MYR  PPN=PHP  CHN=CLP
+             e.g. BCN3M Curncy = USDBRL 3M NDF outright
+```
+USDDKK forward works even though DKK has no options surface. Verified cross-section 2026-06:
+TRY ~+34% ann. carry, BRL ~+9%, CHF ~−4%, HKD/SAR ≈ 0.
+
+## Sovereign 1Y CDS (ASADO, verified 2026-06-12, tenor substitution)
+
+Replace `5Y` with `1Y` in any verified 5Y CDS ticker (incl. D14 names): quoted for 18/20
+ASADO CDS countries. No 1Y quote: Poland, Vietnam. 5Y−1Y slope INVERTING (1Y > 5Y) =
+imminent-distress pricing (Greece-2011 / Turkey-2018 / Russia-2022 signature).
+
+## ECO release tickers with survey history (ASADO, verified 2026-06-12)
+
+Fields `ACTUAL_RELEASE` + `BN_SURVEY_MEDIAN` pull full history via plain BDH (surveys ~2015+).
+CPI YoY / unemployment / Markit PMI tickers in the findatapy grid mostly work; **its GDP
+tickers are nearly all dead** — verified GDP map (17 countries with BOTH fields) lives in
+`ASADO/scripts/loop/collect_eco_surprise_bbg.py` (e.g. US `GDP CQOQ`, China `CNGDPYOY`,
+Japan `JGDOQOQ`, Germany `GRGDPPGQ`, Brazil `BZGDQOQ%`). Poland unemployment = `POUER Index`.
+No survey GDP: CA/CL/DK/IN/IT/NL/PH/CH/TW/TH/TR. No survey unemployment: DK/FR/ES/TH/TR.
+
+## BQL historical sovereign rating anchors (ASADO, verified 2026-06-12)
+
+`get(rating(source=SP|MOODY|FITCH, dates=range(-20Y,0D, frq=M))) for(issuerof('<anchor>'))`
+— anchor = 5Y CDS contract where one exists (full FC issuer history 2015+, Moody's 2017+),
+else `GT[CCY]10Y Govt`. Mexico/South Africa/Turkey GT generics resolve to NO entity (CDS
+mandatory); Saudi via `SAUDI CDS...` (GTSAR resolves to an unrated Sukuk program); Hong Kong
+has no usable anchor. Moody's gaps return string 'N.A.'. 33/34 T2 countries covered.
 
 ## Commodity futures curve generics (verified 2026-06-11, daily 2006+)
 ```
