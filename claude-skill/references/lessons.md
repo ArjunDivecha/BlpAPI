@@ -88,3 +88,51 @@ Fix: …
   Bloomberg natives LF98OAS (1994+) / LUACOAS (1990+) are strictly better. (Market Top)
 - VIX3M on Bloomberg goes back to 2002 vs 2011 on yfinance. (Market Top)
 - India foreign-flow ticker FIINNET$ matches NSDL depository data exactly. (ASADO)
+
+## 2026-06-11 — GSAB* is South Africa, NOT Saudi; EM yield-index rot (ASADO)
+Symptom: ASADO's monthly Bloomberg panel carried South African 5Y/10Y/30Y yields under
+Saudi Arabia for years; 8 more EM bond tickers silently returned nothing.
+Cause: GSAB10YR/GSAB5YR/GSAB30YR SECURITY_NAME = "South Africa Govt Bonds ..." but the map
+(and the original seed entry in this file) assigned them to Saudi Arabia. Separately,
+MALAY*/THAI*/TURKBON*/PHLGB*/CHILE10/TAIBON10/SAGB10Y are all dead tickers now.
+Fix: Saudi = GTSAR5Y/10Y/30Y Govt with YLD_YTM_MID; Thailand = GVTL2YR/5YR/10YR Index;
+Turkey = GTTRY2Y/5Y/10Y Govt; Malaysia = GTMYR5Y/10Y Govt; Philippines = GTPHP5Y/10Y Govt;
+Chile = CLGB10Y Index; Taiwan = TPGBTW10 Index. proven-tickers.md table corrected.
+Rule reinforced: verify EVERY ticker's SECURITY_NAME before trusting a hardcoded map —
+a per-source try/except hides dead tickers indefinitely.
+
+## 2026-06-11 — Sovereign rating fields only live on GT***Y Govt generics (ASADO)
+Symptom: RTG_SP_LT_FC_ISSUER_CREDIT etc. returned nothing for years (zero rating rows).
+Cause: rating fields were requested on generic yield `... Index` tickers, which carry no
+issuer rating fields; the failure is silent (BAD_FLD per security, no error raised).
+Fix: pull ratings via BDP on `GT[CCY]10Y Govt` tickers (32/34 T2 countries work). Ratings
+come back as STRINGS ("BBB+", "Aaa") — convert to a numeric scale before writing to a
+numeric parquet column or pyarrow raises ArrowInvalid at save time, after the pull succeeded.
+
+## 2026-06-11 — FX vol-surface ticker pattern verified for all 24 T2 pairs (ASADO)
+Symptom/Need: no forward-looking FX stress data in the warehouse.
+Finding: `[PAIR]V1M Curncy` (1M ATM vol) and `[PAIR]25R1M Curncy` (25D risk reversal) work
+for ALL 24 T2 pairs — majors, LatAm, CEEMEA, NDF Asia (KRW/TWD/INR/IDR/PHP/MYR), and the
+HKD/SAR pegs — daily history to ~2006. RR sign = base-ccy calls minus puts: flip XXXUSD
+pairs (EUR/GBP/AUD) for a consistent "positive = local-currency crash premium" orientation.
+Also verified: MOVE Index, DXY Curncy, BBDXY Index, CL/CO/HG/GC/NG 1st+2nd generics (2006+).
+Implementation: ASADO scripts/loop/collect_market_implied_bbg.py (65 tickers, 1 hist_batch,
+~20s, 387k rows backfill).
+
+## 2026-06-11 — External-source web sweep: new gotchas + quota-free ID resolution (web research)
+Finding 1 — OpenFIGI is a FREE, uncapped Bloomberg-owned API (openfigi.com/api) mapping
+ISIN/CUSIP/SEDOL/ticker → FIGI/Bloomberg ticker (250 req/min with free key, 100 jobs/request).
+Use it to resolve identifiers BEFORE hitting DAPI: monthly unique-security quota only burns on
+the Bloomberg pull, so pre-resolving/validating tickers via OpenFIGI is free.
+Finding 2 — Multi-field requests return columns in RANDOM order and silently drop invalid
+columns per security — never parse positionally, always map by field name (mengjiexu.com).
+Finding 3 — Unadjusted-price recipe: overrides CshAdjNormal=False, CshAdjAbnormal=False,
+CapChg=False (AAPL 2014-06-09: $647 raw vs ~$20 adjusted — pdblp #56). Our BBG.hist() returns
+Bloomberg DPDF-default-adjusted series; pass explicit adjustment elements when it matters.
+Finding 4 — macOS has NO native DAPI: blpapi on a Mac can only reach SAPI/B-PIPE. Our
+Parallels-VM bridge IS the workaround; don't waste time trying to run bbcomm on macOS.
+Finding 5 — Desktop API license: data may not leave the local machine (Penn LibGuide states
+the portability rule plainly) — keep pulled data in local/Dropbox pipelines, never publish raw.
+Artifacts archived: references/external/ (OpenFIGI exchange-code CSV, xbbg exchange sessions,
+findatapy econ/FX-vol ticker CSVs, BLPAPI 2.54 schema guide PDF, BQL fact sheets). Catalog
+with URLs: references/external-sources.md.

@@ -6,43 +6,53 @@ Primary source of truth for the country maps: `ASADO/scripts/collect_bloomberg.p
 dicts, last verified 2026-06) and `ASADO/scripts/loop/collect_sovereign_daily_bbg.py` (most
 current corrections).
 
-## Government bond yields (ASADO, 34-country T2 universe, field PX_LAST unless noted)
+## Government bond yields (ASADO, 34-country T2 universe; full Terminal re-audit 2026-06-11)
+
+Field is PX_LAST for `... Index` tickers; entries marked `(Govt)` are generic on-the-run
+bonds — append ` Govt` and pull **YLD_YTM_MID** (PX_LAST there is the PRICE).
 
 ```
-                2Y        5Y        10Y       30Y
-Australia:      GACGB2    GACGB5    GACGB10   GACGB30
-Brazil:         GEBR2Y    GEBR5Y    GEBR10Y   —
-Canada:         GCAN2YR   GCAN5YR   GCAN10YR  GCAN30YR
-Chile:          —         —         CLGB10Y   —          (NOT "CHILE10" — corrected 2026-06)
-China (A/H):    GCNY2YR   GCNY5YR   GCNY10YR  GCNY30YR
-Denmark:        GDGB2YR   GDGB5YR   GDGB10YR  —
-France:         GFRN2     GFRN5     GFRN10    GFRN30
-Germany:        GDBR2     GDBR5     GDBR10    GDBR30
-Hong Kong:      —         —         —         —          (no liquid govvies)
-India:          GIND2YR   GIND5YR   GIND10YR  —
-Indonesia:      GIDN2YR   GIDN5YR   GIDN10YR  —
-Italy:          GBTPGR2   GBTPGR5   GBTPGR10  GBTPGR30
-Japan:          GJGB2     GJGB5     GJGB10    GJGB30
-Korea:          GVSK2YR   GVSK5YR   GVSK10YR  GVSK30YR
-Malaysia:       MALAY2Y   MALAY5Y   MALAY10Y  —          (or GT generics + YLD_YTM_MID)
-Mexico:         GMXN02YR  GMXN05YR  GMXN10YR  GMXN30YR
-Netherlands:    GNTH2YR   GNTH5YR   GNTH10YR  —
-Philippines:    —         PHLGB5Y   PHLGB10Y  —          (or GT generics + YLD_YTM_MID)
-Poland:         POGB2YR   POGB5YR   POGB10YR  —
-Saudi Arabia:   —         GSAB5YR   GSAB10YR  GSAB30YR   (or GT generics + YLD_YTM_MID)
-Singapore:      MASB2Y    MASB5Y    MASB10Y   —
-South Africa:   GSAB2YR   GSAB5Y    SAGB10Y   —          (10Y is SAGB10Y; GSAB10YR = Saudi!)
-Spain:          GSPG2YR   GSPG5YR   GSPG10YR  GSPG30YR
-Sweden:         GSGB2YR   GSGB5YR   GSGB10YR  —
-Switzerland:    GSWISS2   —         GSWISS10  —
-Taiwan:         —         —         TPGBTW10  —          (Tullett Prebon feed)
-Thailand:       THAI2Y    THAI5Y    THAI10Y   —
-Turkey:         TURKBON2  TURKBON5  TURKBON10 —          (or GT generics + YLD_YTM_MID)
-U.K.:           GUKG2     GUKG5     GUKG10    GUKG30
-U.S.:           USGG2YR   USGG5YR   USGG10YR  USGG30YR
+                2Y            5Y            10Y           30Y
+Australia:      GACGB2        GACGB5        GACGB10       GACGB30
+Brazil:         GEBR2Y        GEBR5Y        GEBR10Y       —
+Canada:         GCAN2YR       GCAN5YR       GCAN10YR      GCAN30YR
+Chile:          —             —             CLGB10Y       —             (NOT "CHILE10" — dead)
+China (A/H):    GCNY2YR       GCNY5YR       GCNY10YR      GCNY30YR
+Denmark:        GDGB2YR       GDGB5YR       GDGB10YR      —
+France:         GFRN2         GFRN5         GFRN10        GFRN30
+Germany:        GDBR2         GDBR5         GDBR10        GDBR30
+Hong Kong:      —             —             —             —             (no liquid govvies)
+India:          GIND2YR       GIND5YR       GIND10YR      —
+Indonesia:      GIDN2YR       GIDN5YR       GIDN10YR      —
+Italy:          GBTPGR2       GBTPGR5       GBTPGR10      GBTPGR30
+Japan:          GJGB2         GJGB5         GJGB10        GJGB30
+Korea:          GVSK2YR       GVSK5YR       GVSK10YR      GVSK30YR
+Malaysia:       —             GTMYR5Y(Govt) GTMYR10Y(Govt) —           (MALAY* dead)
+Mexico:         GMXN02YR      GMXN05YR      GMXN10YR      GMXN30YR
+Netherlands:    GNTH2YR       GNTH5YR       GNTH10YR      GNTH30YR
+Philippines:    —             GTPHP5Y(Govt) GTPHP10Y(Govt) —           (PHLGB* dead)
+Poland:         POGB2YR       POGB5YR       POGB10YR      —
+Saudi Arabia:   —             GTSAR5Y(Govt) GTSAR10Y(Govt) GTSAR30Y(Govt)
+Singapore:      MASB2Y        MASB5Y        MASB10Y       —
+South Africa:   GSAB2YR       GSAB5Y        GSAB10YR      —             (SAGB10Y dead)
+Spain:          GSPG2YR       GSPG5YR       GSPG10YR      GSPG30YR
+Sweden:         GSGB2YR       GSGB5YR       GSGB10YR      —
+Switzerland:    GSWISS2       —             GSWISS10      —
+Taiwan:         —             —             TPGBTW10      —             (Tullett Prebon feed)
+Thailand:       GVTL2YR       GVTL5YR       GVTL10YR      —             (THAI* dead)
+Turkey:         GTTRY2Y(Govt) GTTRY5Y(Govt) GTTRY10Y(Govt) —           (TURKBON* dead)
+U.K.:           GUKG2         GUKG5         GUKG10        GUKG30
+U.S.:           USGG2YR       USGG5YR       USGG10YR      USGG30YR
 ```
-All `... Index`. Coverage: 26/34 countries have 10Y. ⚠️ Taiwan TPGBTW10 published PRICES not
-yields for 47 days in 2011 — sanity-guard yields to (-5, 100].
+⚠️ **The `GSAB*` family is SOUTH AFRICA, not Saudi Arabia** (GSAB10YR = "South Africa Govt
+Bonds 10 Year"; an earlier note here had it backwards — corrected after the 2026-06-11
+SECURITY_NAME audit; ASADO's monthly panel carried South African yields under Saudi for years).
+Saudi Arabia = `GTSAR*Y Govt` generics. ⚠️ Taiwan TPGBTW10 published PRICES not yields for
+47 days in 2011 — sanity-guard yields to (-5, 100].
+
+Sovereign ratings: rating fields (RTG_SP_LT_FC_ISSUER_CREDIT etc., see fields.md) exist ONLY
+on the `GT***Y Govt` generic bonds, NOT on the yield `... Index` tickers — pulling ratings off
+yield indices silently returns nothing (ASADO had zero rating rows for years because of this).
 
 ## Sovereign 5Y CDS (ASADO, field PX_LAST, spreads in bp, sanity (0, 10000])
 
@@ -135,12 +145,38 @@ FX converters: USDKRW, USDTWD, USDIDR Curncy
 ```
 ⚠️ Sanity: no real market has $20bn single-day foreign net flow — abort if violated.
 
-## Volatility & credit (Market Top)
+## Volatility & credit (Market Top; extended ASADO 2026-06-11)
 ```
 VIX Index (1990+)      VIX3M Index (2002+ on BBG; yfinance only has 2011+)
 LF98OAS Index — US HY OAS, 1994+    LUACOAS Index — US IG OAS, 1990+
 (Both beat FRED's BAMLH0A0HYM2/BAMLC0A0CM, whose free history silently shrank to ~3 years)
+MOVE Index — ICE BofA rates vol, 2006+ verified    DXY Curncy — ICE dollar index spot
+BBDXY Index — Bloomberg Dollar Spot, 2006+
 ```
+
+## FX options surfaces (ASADO, verified all 36 tickers 2026-06-11, daily 2006+)
+
+Patterns (all `... Curncy`, PX_LAST): `[PAIR]V1M` = 1M ATM implied vol;
+`[PAIR]25R1M` = 25-delta 1M risk reversal (also works for 3M etc: V3M/25R3M untested).
+Works for ALL 24 T2 pairs including NDF Asia and the pegs:
+```
+EURUSD GBPUSD AUDUSD USDJPY USDCAD USDCHF USDSEK USDBRL USDCLP USDMXN
+USDCNH USDHKD USDINR USDIDR USDKRW USDMYR USDPHP USDSGD USDTWD USDTHB
+USDPLN USDZAR USDTRY USDSAR
+```
+- ⚠️ RR sign = base-currency calls minus puts. For USDXXX pairs, positive RR = premium on
+  local-currency DEPRECIATION; for XXXUSD pairs (EUR/GBP/AUD) flip the sign for a consistent
+  "local crash risk" orientation.
+- Peg-stress reads: USDHKD vol (2019 peak 1.5) and USDSAR vol/RR are near zero in calm times —
+  do not z-score them against a floor of exactly 0 history without min-std guards.
+- No usable surface: DKK (EUR peg), VND (managed).
+
+## Commodity futures curve generics (verified 2026-06-11, daily 2006+)
+```
+CL1/CL2 (WTI)  CO1/CO2 (Brent)  HG1/HG2 (copper)  GC1/GC2 (gold)  NG1/NG2 (natgas)  Comdty
+```
+Front/second spread = curve shape (backwardation/contango). ⚠️ CL1 printed -37.63 on
+2020-04-20 — guard ratio math against zero/negative front prints.
 
 ## Benchmarks & universes (200-week-quality, BloomEconomicBook, Market Top)
 ```

@@ -19,6 +19,7 @@ whether data exists on Bloomberg, debug BLPAPI/BQL, or write Bloomberg-powered s
 | `references/limits.md` | planning pull volume; ALWAYS before a big batch job |
 | `references/lessons.md` | debugging anything surprising — check if it's a known gotcha first |
 | `references/repo-index.md` | finding existing working code to copy from |
+| `references/external-sources.md` | needing external docs/data: archived exchange-code CSV, econ/FX-vol ticker CSVs, BLPAPI schema PDFs, BQL fact sheets (in `references/external/`), plus vetted links (OpenFIGI quota-free ID resolution, official docs, community guides) |
 
 **Learning rule:** when you discover a new gotcha, workaround, working ticker pattern, or
 field behavior, APPEND it to `references/lessons.md` (dated, with repo and fix) and, if broadly
