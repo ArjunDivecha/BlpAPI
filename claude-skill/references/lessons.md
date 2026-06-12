@@ -335,3 +335,13 @@ BVAL BVIS*/BVSC*, swap YCSW*, muni, credit, inflation) with country/currency/cur
 Archived as external/bloomberg_curves_catalog.csv — feeds BQL curveMembers() directly.
 Finding 3 — Union-of-many-overlapping-searchSpecs is the right harvest pattern: each spec
 returns a capped result set, but ~80 broad+narrow specs converge on the full catalog.
+
+## 2026-06-12 — Field catalog enriched: override IDs self-resolved to mnemonics (OpusBloomberg)
+The harvested catalog's `overrides` column holds field IDs (RN431-style); since override IDs
+ARE field IDs, a self-join resolves them: new `override_mnemonics` column added to
+external/bloomberg_field_catalog.parquet. Example: BEST_EPS → BST_BRK_PD_OVR;
+BEST_CONSENSUS_STAT_OVERRIDE; BEST_FPERIOD_OVERRIDE; EQY_FUND_CRNCY;
+BEST_DATA_SOURCE_OVERRIDE; BEST_CONSOLIDATED_OVERRIDE; BEST_REVISION_INTERVAL_OVERRIDE.
+For ANY field, the accepted overrides are now readable by name, offline.
+Process gotcha: `conda run python << heredoc` silently runs NOTHING (stdin not passed) and
+exits 0 — always use a script file with conda run. (Cost us one phantom "successful" run.)
