@@ -1,5 +1,10 @@
 # BQL over BLPAPI — Screening, Holdings, Point-in-Time, Aggregates
 
+> ⚠️ **Before writing any BQL query, check `bql-extended.md` first** — it has verified parameter
+> names, CDS/curve/rating/return patterns, and 27 copy-paste test queries (sbctreasury, 2026-06-12).
+> Critical corrections: `yield(yield_type=YTW)` not `type=`, `duration(duration_type=modified)` not
+> `type=`, `bondsuniv(Active)` lowercase/no-named-params, rating filter via `.source_scale` not string.
+
 BQL (Bloomberg Query Language) runs server-side: you send a query, you get back the *answer*,
 not the inputs. This is the single biggest quota saver and the only way to get fund holdings
 over this API. The `bql` Python package only works ON the terminal host — over the network you

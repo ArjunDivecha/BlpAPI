@@ -16,6 +16,7 @@ whether data exists on Bloomberg, debug BLPAPI/BQL, or write Bloomberg-powered s
 | `references/fields.md` | choosing field mnemonics (proven fields by category, naming gotchas, fundamentals/FISCAL mechanics, BDS bulk families) |
 | `references/proven-tickers.md` | pulling country macro, ETFs, indices, CDS, rates — verified ticker maps; reuse these, don't guess |
 | `references/bql.md` | screening, holdings, point-in-time, server-side aggregates (EXCEL unlock, grammar, capacity rules) |
+| `references/bql-extended.md` | **read this before writing BQL**: verified parameter names (yield_type/duration_type/spread_type), CDS via BQL, curve analytics, ratings, total return, 27 copy-paste test queries, full function catalog, issuance fields |
 | `references/limits.md` | planning pull volume; ALWAYS before a big batch job |
 | `references/lessons.md` | debugging anything surprising — check if it's a known gotcha first |
 | `references/repo-index.md` | finding existing working code to copy from |

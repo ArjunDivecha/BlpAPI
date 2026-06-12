@@ -136,3 +136,32 @@ the portability rule plainly) — keep pulled data in local/Dropbox pipelines, n
 Artifacts archived: references/external/ (OpenFIGI exchange-code CSV, xbbg exchange sessions,
 findatapy econ/FX-vol ticker CSVs, BLPAPI 2.54 schema guide PDF, BQL fact sheets). Catalog
 with URLs: references/external-sources.md.
+
+## 2026-06-12 — BQL parameter names: yield_type/duration_type/spread_type NOT type= (sbctreasury/bloomberg-mcp)
+Symptom: BQL queries using `yield(type=ytw)`, `duration(type=modified)`, `spread(type=oas)`
+  either error silently or give wrong results.
+Cause: The correct parameter names are `yield_type`, `duration_type`, `spread_type`. Bloomberg's
+  error messages don't name the bad parameter — you just get a parse error or no data.
+Fix:
+  - `yield(yield_type=YTW)` — types: YTW, YTM, YTC, YTP, CON, CUR, AVL
+  - `duration(duration_type=modified)` — types: Spread, Modified, Macaulay, Effective
+  - `spread(spread_type=OAS)` — types: I, Z, ASW, OAS, BMK, G
+  - `bondsuniv(Active)` — must be LOWERCASE `bondsuniv`, no quotes on `Active`, no named params;
+    filtered queries go in the `filter()` clause
+  - `rating(source=SP).source_scale <= 4` — rating comparisons use NUMERIC `.source_scale`,
+    NOT string comparison like `>= 'BBB-'` (string comparison silently fails)
+Reference: sbctreasury/bloomberg-mcp tests/07-09 and references/fixed-income/universe-screening.md
+Full catalog of verified patterns: references/bql-extended.md
+
+## 2026-06-12 — sbctreasury/bloomberg-mcp integrated into knowledge base
+Finding: GitHub repo `sbctreasury/bloomberg-mcp` (MIT) contains 17 BQL reference files and 27
+  verified test queries covering equity, fixed income, credit, CDS, returns, curves, and funds.
+  Most valuable content: verified parameter names (above), CDS via BQL (`cds()` function +
+  `cds_spread()`), curve analytics (`curveMembers()`, `rate()`, `interpolation()`, `regression()`),
+  ratings new data model (19 CRAs, `.source_scale` numeric filter, historical back to 2007),
+  total return and return series analytics, full BQL function catalog (50+ functions), and
+  issuance/market-sizing fields (`amt_issued`, `market_classification`, `rtg_sp_initial`).
+  Also found: curve tickers (YCGT0025=US Treasury I25, YCGT0022=UK, YCGT0016=Germany,
+  BVSC0075=USD Corp BBB BVAL, YCSW0490=USD SOFR), BVAL curve family (BVSC*), and the
+  `curve_strategy()` function for spread/butterfly/box strategies.
+Action: Added references/bql-extended.md; added pointer to bql.md; added row to SKILL.md table.

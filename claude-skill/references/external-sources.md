@@ -42,6 +42,12 @@ Re-fetch from the URLs below if they go stale.
 - [liminfo Bloomberg reference](https://www.liminfo.com/reference/bloombergref) — searchable terminal-function + Excel-formula catalog.
 - [Michael Mao GitBook: BQL](https://michael-mao.gitbook.io/bloomberg/bql/bloomberg-query-language-bql) — best free BQL narrative (get/for/let, filter, aggregates, AOD).
 
+- [sbctreasury/bloomberg-mcp](https://github.com/sbctreasury/bloomberg-mcp) (MIT) — **17 BQL reference
+  files + 27 verified test queries** (equity, FI, credit, CDS, returns, curves, funds, securitized,
+  functions). Contains verified parameter names (`yield_type`, `duration_type`, `spread_type`) that
+  Bloomberg doesn't document well. Content **integrated into `references/bql-extended.md`** (2026-06-12).
+  Also includes `data/bql_data_items.parquet` with the 2,500 most-used BQL data items ranked by usage.
+
 ### Not worth incorporating (checked and rejected)
 - blp/pdblp/OpenBB/gs-quant internals — wrappers with no embedded ticker/field dictionaries
 - Bloomberg marketing fact sheets (Fundamentals/Classification/ESG) — coverage prose, no mnemonics
