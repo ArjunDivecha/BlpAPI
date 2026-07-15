@@ -190,6 +190,18 @@ UK:EWU  US:SPY  US-SmallCap:IWM  VN:VNM
 ETF younger-inception gotchas: EDEN/INDA start 2012, ASHR 2013.
 Daily fields: EQY_SH_OUT, FUND_NET_ASSET_VAL, FUND_TOTAL_ASSETS, SHORT_INT, SHORT_INT_RATIO.
 
+## Aggregate/market-wide short interest (verified 2026-07-15, via //blp/instruments search)
+```
+US total mkt (2008+, semi-monthly): SIUSTOTL Index (level) / SDUSTOTL Index (days-to-cover)
+                                     / SFUSTOTL Index (% of float)
+NYSE only    (1991+, monthly):      NYSINYSE Index (level) / NYSIPRTS Index (% of shares out)
+NASDAQ only:                        NASINASD / NASIR Index — DEAD, stopped 2012-03-31
+US daily proxy (2013+, near-daily): CIEQUSSI Index (Citi constructed positioning index, ind.=100)
+EU daily proxy (2016+, near-daily): GSPESHRT Index (Goldman "EU Short Interest")
+```
+No exchange-published aggregate SI exists for other markets (checked EU/UK/JP/HK/CA/KR/CN);
+non-US proxy = per-country-ETF SHORT_INT above. Full writeup: lessons.md 2026-07-15 entry.
+
 ## Foreign investor equity flows (ASADO, exchange-sourced, daily, verified 2026-06-10)
 ```
 Korea:       KPCPNTFR Index (KOSPI) + KQCPNTFR Index (KOSDAQ)  → KRW millions

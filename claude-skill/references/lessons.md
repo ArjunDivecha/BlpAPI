@@ -487,3 +487,44 @@ Finding 4 — Global bond/equity futures generics all resolve with daily history
   TY1/TU1 (UST 10y/2y), RX1 (Bund), JB1 (JGB), "G 1" (Gilt — note the space), XM1 (AU 10y),
   CN1 (Canada 10y) Comdty; ES1, VG1 (EuroStoxx), NK1 (Nikkei/OSE), HI1 (Hang Seng),
   PT1 (TSX 60) Index. (Session: eco_surprise_probe.py, scratchpad, 2026-07-12.)
+
+## 2026-07-15 — Aggregate/market-wide short interest: found via //blp/instruments search, not the field catalog
+Symptom: user wants to replicate Rapach-Ringgenberg-Zhou (JFE 2016) aggregate short-interest
+  return predictor; field catalog only surfaces per-security fields (SHORT_INT,
+  SHORT_INT_RATIO, SI_PERCENT_EQUITY_FLOAT — all semi-monthly, exchange-sourced, proven
+  elsewhere). No aggregate ticker appears in `bloomberg_field_catalog.parquet` because that
+  catalog is FIELDS only — aggregate series live as INDEX securities, invisible to field search.
+Fix: query `//blp/instruments` `instrumentListRequest` with `yellowKeyFilter=YK_FILTER_INDX`
+  and free-text like "SHORT INTEREST", "US SHORT INTEREST", "NYSE SHORT INTEREST" — this is
+  the SECF<GO> equivalent and is how you find index-level series the field catalog can't show.
+Verified live (conda env, 2026-07-15):
+  - `SIUSTOTL Index` "Short Interest Total US Market" — semi-monthly, 2008-01-15 to date (440
+    obs), NYSE+NASDAQ combined aggregate short interest level. Companion series:
+    `SDUSTOTL Index` (days-to-cover ratio) and `SFUSTOTL Index` (% of float), same coverage —
+    this trio is the direct Bloomberg analog of the paper's EWSI/SII.
+  - `NYSINYSE Index` "NYSE US Short Interest Mid-Month" — MONTHLY, 1991-01-31 to date (426
+    obs, still live) — 35-year NYSE-only aggregate, longest history found. Companion
+    `NYSIPRTS Index` = NYSE SI as % of total shares out.
+  - `NASINASD Index` / `NASIR Index` (NASDAQ short interest / ratio) — DEAD, stopped
+    2012-03-31. Do not rely on for current data.
+  - `CIEQUSSI Index` "Citi US Short Interest Equity Index" — near-daily (3,351 obs),
+    2013-02-05 to date, rebased to 100 — a constructed positioning index, not raw SI, but the
+    only sub-monthly US aggregate proxy found.
+  - `GSPESHRT Index` "EU Short Interest" (Goldman) — near-daily, 2016-02-01 to date (2,728
+    obs) — EU equivalent of CIEQUSSI.
+  - S&P/Markit `DX_SHORT_INTEREST_*`, `DX_SI_*`, `DX_BROKER_SI_*`, `DX_SUPPLY_SI_*` fields
+    (daily securities-lending-market short interest, the modern successor to the "Data
+    Explorers" database the RRZ paper cites in its own footnote 10) exist in the field catalog
+    but return `None` on AAPL — **not entitled** on this Bloomberg subscription. Worth
+    re-checking if the S&P Global Market Intelligence add-on is ever licensed; would give a
+    DAILY per-security short-interest series, materially better than the semi-monthly
+    exchange-reported SHORT_INT.
+  - No exchange-published aggregate short-interest series exists for non-US markets (checked
+    EU/UK/Japan/HK/Canada/Korea/China/Asia queries) — most exchanges outside the US (and
+    Taiwan, per proven-tickers.md) don't disclose short interest at all. `MIJPSHRT`,
+    `MIGBSHRT`, `CIGFASIJ`/`CIGFARSJ` (per-country Citi/MLP short-interest baskets) all
+    resolved in the instrument search but are **not resolvable securities** on this API
+    subscription (Unknown/Invalid Security) — likely gated behind a different entitlement.
+    Practical non-US proxy: per-country-ETF `SHORT_INT` (already proven in proven-tickers.md
+    for country ETFs, e.g. EWJ/EEM both return full semi-monthly history back to 2020+; INDA
+    returned empty — check per-ETF before relying on it).
