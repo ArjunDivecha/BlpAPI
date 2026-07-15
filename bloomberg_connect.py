@@ -141,27 +141,39 @@ def check_vm_running(log_file=None):
             ["prlctl", "exec", VM_NAME, "cmd.exe", "/c", "ipconfig"],
             capture_output=True, text=True, timeout=15
         )
-        # Parse ALL IPv4 addresses from ipconfig output
+        # Parse IPv4 addresses, dropping link-local/APIPA (169.254.x) and obvious
+        # non-Parallels virtual adapters (Hyper-V/WSL vEthernet 172.x).
         candidate_ips = []
         for line in result.stdout.splitlines():
             if "IPv4 Address" in line:
                 ip = line.split(":")[-1].strip()
-                candidate_ips.append(ip)
+                if ip and not ip.startswith("169.254.") and not ip.startswith("172."):
+                    candidate_ips.append(ip)
 
-        if candidate_ips:
-            log(f"  Found {len(candidate_ips)} IP(s): {', '.join(candidate_ips)}", log_file)
-            # Return the first one found — port forwarding will be set up
-            # in step 4 and connectivity tested in step 6
-            vm_ip = candidate_ips[0]
-            log(f"  OK: Using VM IP: {vm_ip}", log_file)
-            return vm_ip
-        else:
-            log(f"  WARN: Could not detect VM IP, using default: {DEFAULT_VM_IP}", log_file)
-            return DEFAULT_VM_IP
+        if not candidate_ips:
+            # FAIL LOUDLY — do NOT silently fall back to a hardcoded IP. A silent
+            # default masks the real failure (guest not logged in / wrong subnet)
+            # and makes it surface 3 steps later as a confusing TCP timeout.
+            log("  ERROR: Could not detect any usable VM IPv4 address.", log_file)
+            log("  Is the Windows guest logged in interactively? `prlctl exec` needs an "
+                "active user session — a locked / session-0 guest returns nothing.", log_file)
+            return None
 
+        # Prefer the Parallels shared/bridged ranges; else take the first survivor.
+        # (Port-8194 reachability for the chosen IP is verified in Step 6.)
+        vm_ip = next((ip for ip in candidate_ips
+                      if ip.startswith("10.211.55.") or ip.startswith("10.0.1.")),
+                     candidate_ips[0])
+        log(f"  Found IP(s): {', '.join(candidate_ips)} -> using {vm_ip}", log_file)
+        return vm_ip
+
+    except subprocess.TimeoutExpired:
+        log("  ERROR: `prlctl exec ipconfig` timed out — is the VM responsive?", log_file)
+        return None
     except Exception as e:
-        log(f"  WARN: IP detection failed ({e}), using default: {DEFAULT_VM_IP}", log_file)
-        return DEFAULT_VM_IP
+        # No silent hardcoded fallback (FAIL IS FAIL).
+        log(f"  ERROR: VM IP detection failed: {e}", log_file)
+        return None
 
 
 # =============================================================================
@@ -492,27 +504,35 @@ def test_bloomberg_data(vm_ip, log_file=None):
     session.sendRequest(req)
 
     success = False
-    while True:
-        ev = session.nextEvent(10000)
-        if ev.eventType() in (blpapi.Event.RESPONSE, blpapi.Event.PARTIAL_RESPONSE):
-            for msg in ev:
-                if msg.hasElement("securityData"):
-                    sd = msg.getElement("securityData")
-                    for i in range(sd.numValues()):
-                        sec = sd.getValue(i)
-                        if sec.hasElement("securityError"):
-                            err = sec.getElement("securityError")
-                            log(f"  ERROR: {err.getElementAsString('message')}", log_file)
-                        elif sec.hasElement("fieldData"):
-                            fd = sec.getElement("fieldData")
-                            name = fd.getElementAsString("NAME") if fd.hasElement("NAME") else "N/A"
-                            px = fd.getElementAsString("PX_LAST") if fd.hasElement("PX_LAST") else "N/A"
-                            log(f"  OK: {name} — Last Price: ${px}", log_file)
-                            success = True
-        if ev.eventType() == blpapi.Event.RESPONSE:
-            break
-
-    session.stop()
+    deadline = time.monotonic() + 45  # bounded: never spin forever on a half-open session
+    try:
+        while True:
+            if time.monotonic() > deadline:
+                log("  ERROR: data pull exceeded 45s with no RESPONSE "
+                    "(Terminal logged out / session half-open?)", log_file)
+                return False
+            ev = session.nextEvent(2000)
+            if ev.eventType() == blpapi.Event.TIMEOUT:
+                continue
+            if ev.eventType() in (blpapi.Event.RESPONSE, blpapi.Event.PARTIAL_RESPONSE):
+                for msg in ev:
+                    if msg.hasElement("securityData"):
+                        sd = msg.getElement("securityData")
+                        for i in range(sd.numValues()):
+                            sec = sd.getValue(i)
+                            if sec.hasElement("securityError"):
+                                err = sec.getElement("securityError")
+                                log(f"  ERROR: {err.getElementAsString('message')}", log_file)
+                            elif sec.hasElement("fieldData"):
+                                fd = sec.getElement("fieldData")
+                                name = fd.getElementAsString("NAME") if fd.hasElement("NAME") else "N/A"
+                                px = fd.getElementAsString("PX_LAST") if fd.hasElement("PX_LAST") else "N/A"
+                                log(f"  OK: {name} — Last Price: ${px}", log_file)
+                                success = True
+            if ev.eventType() == blpapi.Event.RESPONSE:
+                break
+    finally:
+        session.stop()  # always release the session/socket, even on exception
     return success
 
 

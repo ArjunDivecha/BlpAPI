@@ -6,7 +6,9 @@ description: Use this skill for ANY Bloomberg data task in Arjun's repos — con
 # OpusBloomberg BLPAPI Skill
 
 Use this skill whenever the user asks to fetch Bloomberg data, connect to Bloomberg, find out
-whether data exists on Bloomberg, debug BLPAPI/BQL, or write Bloomberg-powered scripts.
+whether data exists on Bloomberg, debug BLPAPI/BQL, write Bloomberg-powered scripts, or use
+Bloomberg **ASKB** to discover how to access data (then fetch it over DAPI — see
+`references/askb-discovery.md`).
 
 ## Knowledge base (read the relevant file BEFORE writing code)
 
@@ -22,6 +24,7 @@ whether data exists on Bloomberg, debug BLPAPI/BQL, or write Bloomberg-powered s
 | `references/lessons.md` | debugging anything surprising — check if it's a known gotcha first |
 | `references/repo-index.md` | finding existing working code to copy from |
 | `references/external-sources.md` | needing external docs/data: archived exchange-code CSV, econ/FX-vol ticker CSVs, BLPAPI schema PDFs, BQL fact sheets (in `references/external/`), plus vetted links (OpenFIGI quota-free ID resolution, official docs, community guides) |
+| `references/askb-discovery.md` | using Bloomberg **ASKB** to discover a data-access recipe and then fetch it over DAPI — the ASKB→DAPI workflow, the macOS↔guest HTTP MCP bridge (setup/repair), `askb_status`/`askb_discover` tools, caveats, troubleshooting |
 
 **Learning rule:** when you discover a new gotcha, workaround, working ticker pattern, or
 field behavior, APPEND it to `references/lessons.md` (dated, with repo and fix) and, if broadly

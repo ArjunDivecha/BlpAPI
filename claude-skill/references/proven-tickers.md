@@ -105,6 +105,8 @@ None: Chile, China, Hong Kong, Indonesia, Malaysia, Philippines, Saudi, Singapor
 ## Central-bank policy rates / WIRP anchors (ASADO, `... Index`, PX_LAST)
 ```
 US/Fed: FDTR          Eurozone: EURR002W      UK: UKBRBASE      Japan: BOJDPBAL
+⚠️ 2026-07-06: PORTEFCT/PPCBKRPO/TABIRATE/TRINT1W are DEAD; use POREANN (PL), PPCBON (PH),
+TWBR (TW), TUBR1WRA (TR). Pull policy rates DAILY + resample (MONTHLY drops no-print months).
 Australia: RBATCTR    Brazil: BZSTSETA        Canada: CABROVER  Chile: CHOVCHOV
 China: CHLR12M        India: INRPYLDP         Indonesia: IDBIRATE  Korea: KORP7DR
 Malaysia: MAOPRATE    Mexico: MXONBR          Philippines: PPCBKRPO  Poland: PORTEFCT
@@ -135,6 +137,42 @@ None found: Denmark, Netherlands, Saudi Arabia, Vietnam
 - ⚠️ Japan breaks the pattern: `JNPMMAFI Index` (manufacturing)
 - Services (`...SA`): only ~11 countries publish (US, UK, DE, FR, IT, ES, SE, AU, CA, CN, IN)
 - None: Chile, Denmark, Switzerland
+
+## Industrial Production YoY (ASADO regime_factor_selection, verified 2026-07-05, `... Index`, PX_LAST, MONTHLY)
+
+34/34 T2 countries resolved (via //blp/instruments name search, not guessing — the
+generic `[CC]IPIYOY` pattern only works for ~7 of them; each country's headline
+IP-YoY release has an idiosyncratic ticker). ⚠️ Several plausible-looking tickers
+are DISCONTINUED but still return a frozen stale PX_LAST (Netherlands `NEIPIYOY`
+ends 2003, Thailand `THMPIYOY` ends 2010, Turkey `TUIPIYOY` ends 2009) — ALWAYS
+recency-check the history (max date), never trust PX_LAST alone.
+```
+Australia:   AUIPMUY   (⚠️ ANNUAL only, 27 pts 1999+; AU has no monthly IP)
+Brazil:      BZIPYOY%  (note trailing % in ticker; 2003+)   Canada: CAIPYOY (1999+)
+Chile:       CHIPTOTY (2010+)      ChinaA/ChinaH: CHVAIOY (mainland, 1999+, ~monthly)
+Denmark:     DEMFIPSY (mfg SA, 2001+)   France: FPIPYOY (1999+)   Germany: GRIPIYOY (1999+)
+Hong Kong:   HKIPIYOY (⚠️ QUARTERLY, 2006+)   India: INBGIIPY (monthly, 1999+)
+Indonesia:   IDMPIYOY (1999+)      Italy: ITPRWAY (1999+)   Japan: JNIPYOY (1999+)
+Korea:       KOIPIYOY (1999+)      Malaysia: MAIPINDY (2013+)   Mexico: MXIPTYOY (1999+)
+Netherlands: EUIPNLYY (Eurostat IP ex-construction YoY, monthly 2001+; national NL
+             series is annual/dead — this Eurostat ticker is the monthly fix)
+Philippines: VOPIMFGY (mfg Volume of Production YoY, 2018+)
+Poland:      POISCYOY (sold industrial output YoY, 1999+)
+Saudi Arabia:SRINGINY (IP General Index YoY, 2019+)   Singapore: SIIPYOY% (trailing %, 1999+)
+South Africa:SFPMYOY (mfg production SA YoY, 1999+)    Spain: SPIOYOY (1999+)
+Sweden:      SWIPIYOY (2000+)      Switzerland: SZIPIYOY (⚠️ QUARTERLY, 2005+)
+Taiwan:      TWINDPIY (1999+)      Thailand: THMPIN2Y (production index NSA YoY, 2012+)
+Turkey:      TUIOWDYY (IP WDA YoY, 1999+)   U.K.: UKIPIYOY (1999+)   U.S.: IP YOY (1999+)
+US/NASDAQ/US SmallCap → "IP YOY Index"
+Vietnam:     VIPITYOY (2011+)
+```
+- Uniform fallback family `EHIU[iso2]Y` = "Industrial Production Historical (YoY%)"
+  exists cross-country but is ANNUAL (~27 pts) — use only when no monthly national
+  series exists. `ECIU[iso2]` = economic FORECASTS (not actuals — do not use).
+- NAME field truncates ~30 chars: Korea returns "South Korea IP-Mining/Manufact"
+  (match stem `MANUFACT`, not `MANUFACTURING`).
+- Map + pull log: ASADO/regime_factor_selection/pull_industrial_production_bbg.py
+  (results/ip_ticker_map.json, ip_pull_log.csv).
 
 ## M2 money supply YoY (ASADO, patchy — only ~13 countries confirmed)
 ```
@@ -283,3 +321,17 @@ China=CH in many series but CN in ECFC/ISO-2 contexts; CH means Switzerland in I
 Turkey=TU (not TR) in CPI tickers
 ```
 Always verify a new country ticker with a 1-security test pull before a batch run.
+
+## Citi Economic Surprise indices (verified live 2026-07-12, daily 2003+, PX_LAST)
+```
+CESIUSD Index  CESIEUR Index  CESIEM Index  CESIG10 Index  CESICNY Index
+```
+(Family likely extends to CESIJPY/CESIGBP/CESIAUD/CESICAD etc. — 1-security test before batch.)
+
+## Global bond & equity index futures generics (verified live 2026-07-12, daily 2000+)
+```
+Bonds (Comdty): TY1 (UST 10y)  TU1 (UST 2y)  RX1 (Bund)  JB1 (JGB)  "G 1" (Gilt, note space)
+                XM1 (Australia 10y)  CN1 (Canada 10y)
+Equity (Index): ES1 (S&P e-mini)  VG1 (EuroStoxx 50)  NK1 (Nikkei OSE)  HI1 (Hang Seng)  PT1 (TSX 60)
+```
+Pin rolls explicitly in production (see data-catalog.md custom-roll grammar).

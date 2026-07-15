@@ -47,6 +47,7 @@ NOTES:
 import blpapi
 import subprocess
 import socket
+import time
 from typing import Dict, List, Optional, Union, Any
 from datetime import datetime
 
@@ -57,6 +58,75 @@ from datetime import datetime
 
 DEFAULT_PORT = 8194
 VM_NAME = "Windows 11"
+
+
+# =============================================================================
+# ERRORS + RESPONSE HELPERS
+# (robustness: surface quota / field / timeout failures loudly — never silence)
+# =============================================================================
+
+class BloombergError(RuntimeError):
+    """A Bloomberg request failed. Base class for typed Bloomberg errors."""
+
+
+class BloombergQuotaError(BloombergError):
+    """Quota / capacity / 'request is blocked'. The caller MUST stop and must NOT
+    retry — retries deepen the breach (see bloomberg-api-staying-within-limits.md)."""
+
+
+# Substrings (lowercased) that mean "stop, do not retry".
+_QUOTA_MARKERS = (
+    "daily capacity", "bql compute capacity", "compute capacity",
+    "#n/a limit", "n/a limit", "mth lmt", "monthly limit",
+    "request is blocked", "request blocked", "not authorized to",
+    "-4001", "-4002", "-3001",
+)
+
+
+def _is_quota(text) -> bool:
+    t = str(text or "").lower()
+    return any(m in t for m in _QUOTA_MARKERS)
+
+
+def _check_response_error(msg) -> None:
+    """Raise on a request-level responseError. Classifies quota/capacity/blocked
+    as BloombergQuotaError (non-retryable) vs a generic BloombergError. Without
+    this, a quota breach or blocked request looks identical to 'no data'."""
+    if msg.hasElement("responseError"):
+        re_el = msg.getElement("responseError")
+        parts = []
+        for fld in ("category", "subcategory", "code", "message"):
+            if re_el.hasElement(fld):
+                parts.append(f"{fld}={re_el.getElementAsString(fld)}")
+        detail = " ".join(parts) or "unknown responseError"
+        if _is_quota(detail):
+            raise BloombergQuotaError(
+                f"Bloomberg quota/capacity hit — STOP, do not retry ({detail})")
+        raise BloombergError(f"Bloomberg responseError ({detail})")
+
+
+def _field_exceptions(sec_elem) -> Dict[str, str]:
+    """Map fieldId -> 'CATEGORY: message' for any field-level exceptions on a
+    securityData element (bad / unentitled / wrong-type field). A quota marker in
+    a field exception raises BloombergQuotaError. Reading this is what stops an
+    errored field from being silently returned as None."""
+    out: Dict[str, str] = {}
+    if sec_elem.hasElement("fieldExceptions"):
+        fex = sec_elem.getElement("fieldExceptions")
+        for k in range(fex.numValues()):
+            fe = fex.getValue(k)
+            fid = fe.getElementAsString("fieldId") if fe.hasElement("fieldId") else "?"
+            cat = m = ""
+            if fe.hasElement("errorInfo"):
+                info = fe.getElement("errorInfo")
+                cat = info.getElementAsString("category") if info.hasElement("category") else ""
+                m = info.getElementAsString("message") if info.hasElement("message") else ""
+            detail = f"{cat}: {m}".strip(": ").strip()
+            if _is_quota(detail):
+                raise BloombergQuotaError(
+                    f"Bloomberg quota/capacity on field {fid} — STOP ({detail})")
+            out[fid] = detail
+    return out
 
 
 # =============================================================================
@@ -215,6 +285,36 @@ class BBG:
         return False
 
     # =========================================================================
+    # RESPONSE PUMP (shared by all data methods)
+    # =========================================================================
+
+    def _drain(self, timeout_total: int = 60):
+        """
+        Yield response messages until the final RESPONSE, bounded by a wall-clock
+        deadline. Robustness guarantees for every caller:
+          - never hangs forever: raises TimeoutError if no RESPONSE arrives within
+            timeout_total seconds (e.g. Terminal logged out / bbcomm died mid-request);
+          - handles Event.TIMEOUT explicitly instead of spinning silently;
+          - raises BloombergQuotaError / BloombergError on a request-level
+            responseError, so quota/capacity/blocked never masquerades as empty data.
+        """
+        deadline = time.monotonic() + timeout_total
+        while True:
+            if time.monotonic() > deadline:
+                raise TimeoutError(
+                    f"Bloomberg request exceeded {timeout_total}s with no RESPONSE "
+                    "(Terminal logged out, bbcomm died, or network drop?)"
+                )
+            event = self.session.nextEvent(2000)
+            if event.eventType() == blpapi.Event.TIMEOUT:
+                continue
+            for msg in event:
+                _check_response_error(msg)
+                yield msg
+            if event.eventType() == blpapi.Event.RESPONSE:
+                return
+
+    # =========================================================================
     # REFERENCE DATA (current/snapshot values)
     # =========================================================================
 
@@ -271,36 +371,39 @@ class BBG:
         self.session.sendRequest(request)
 
         results = {}
-        while True:
-            event = self.session.nextEvent(10000)
-            if event.eventType() in (blpapi.Event.RESPONSE,
-                                     blpapi.Event.PARTIAL_RESPONSE):
-                for msg in event:
-                    if msg.hasElement("securityData"):
-                        sd = msg.getElement("securityData")
-                        for i in range(sd.numValues()):
-                            sec = sd.getValue(i)
-                            sec_name = sec.getElementAsString("security")
+        for msg in self._drain(timeout_total=60):
+            if not msg.hasElement("securityData"):
+                continue
+            sd = msg.getElement("securityData")
+            for i in range(sd.numValues()):
+                sec = sd.getValue(i)
+                sec_name = sec.getElementAsString("security")
 
-                            if sec.hasElement("securityError"):
-                                err = sec.getElement("securityError")
-                                results[sec_name] = {
-                                    "error": err.getElementAsString("message")
-                                }
-                                continue
+                # securityError -> {"error": ...} (batch contract: one bad
+                # ticker must not kill the batch).
+                if sec.hasElement("securityError"):
+                    err = sec.getElement("securityError")
+                    results[sec_name] = {"error": err.getElementAsString("message")}
+                    continue
 
-                            if sec.hasElement("fieldData"):
-                                fd = sec.getElement("fieldData")
-                                data = {}
-                                for field in fields:
-                                    if fd.hasElement(field):
-                                        data[field] = fd.getElementAsString(field)
-                                    else:
-                                        data[field] = None
-                                results[sec_name] = data
-
-            if event.eventType() == blpapi.Event.RESPONSE:
-                break
+                fex = _field_exceptions(sec)  # raises on field-level quota
+                fd = sec.getElement("fieldData") if sec.hasElement("fieldData") else None
+                data = {}
+                for field in fields:
+                    if fd is not None and fd.hasElement(field):
+                        val = fd.getElementAsString(field)
+                        if _is_quota(val):
+                            raise BloombergQuotaError(
+                                f"Bloomberg quota/capacity in {sec_name}.{field}="
+                                f"'{val}' — STOP, do not retry"
+                            )
+                        data[field] = val
+                    elif field in fex:
+                        # A genuine field error — surface it, do NOT silently None it.
+                        data[field] = {"error": fex[field]}
+                    else:
+                        data[field] = None
+                results[sec_name] = data
 
         return results
 
@@ -344,35 +447,34 @@ class BBG:
         self.session.sendRequest(request)
 
         results = []
-        while True:
-            event = self.session.nextEvent(10000)
-            if event.eventType() in (blpapi.Event.RESPONSE,
-                                     blpapi.Event.PARTIAL_RESPONSE):
-                for msg in event:
-                    if msg.hasElement("securityData"):
-                        sec_data = msg.getElement("securityData")
+        for msg in self._drain(timeout_total=60):
+            if not msg.hasElement("securityData"):
+                continue
+            sec_data = msg.getElement("securityData")
 
-                        if sec_data.hasElement("securityError"):
-                            err = sec_data.getElement("securityError")
-                            raise ValueError(
-                                f"Security error for {security}: "
-                                f"{err.getElementAsString('message')}"
-                            )
+            if sec_data.hasElement("securityError"):
+                err = sec_data.getElement("securityError")
+                raise ValueError(
+                    f"Security error for {security}: "
+                    f"{err.getElementAsString('message')}"
+                )
 
-                        if sec_data.hasElement("fieldData"):
-                            fd_array = sec_data.getElement("fieldData")
-                            for i in range(fd_array.numValues()):
-                                fd = fd_array.getValue(i)
-                                point = {}
-                                if fd.hasElement("date"):
-                                    point["date"] = fd.getElementAsString("date")
-                                for field in fields:
-                                    if fd.hasElement(field):
-                                        point[field] = fd.getElementAsString(field)
-                                results.append(point)
+            fex = _field_exceptions(sec_data)  # raises on field-level quota
+            if fex:
+                # Single-security hist: a bad field is a hard error, not a silent gap.
+                raise ValueError(f"Field error(s) for {security}: {fex}")
 
-            if event.eventType() == blpapi.Event.RESPONSE:
-                break
+            if sec_data.hasElement("fieldData"):
+                fd_array = sec_data.getElement("fieldData")
+                for i in range(fd_array.numValues()):
+                    fd = fd_array.getValue(i)
+                    point = {}
+                    if fd.hasElement("date"):
+                        point["date"] = fd.getElementAsString("date")
+                    for field in fields:
+                        if fd.hasElement(field):
+                            point[field] = fd.getElementAsString(field)
+                    results.append(point)
 
         return results
 
@@ -408,30 +510,24 @@ class BBG:
 
         self.session.sendRequest(request)
         results: Dict[str, List[Dict[str, Any]]] = {s: [] for s in securities}
-        while True:
-            event = self.session.nextEvent(10000)
-            if event.eventType() in (blpapi.Event.RESPONSE,
-                                     blpapi.Event.PARTIAL_RESPONSE):
-                for msg in event:
-                    if not msg.hasElement("securityData"):
-                        continue
-                    sd = msg.getElement("securityData")
-                    sec = sd.getElementAsString("security")
-                    if sd.hasElement("securityError"):
-                        continue
-                    if sd.hasElement("fieldData"):
-                        fd_array = sd.getElement("fieldData")
-                        out = results.setdefault(sec, [])
-                        for i in range(fd_array.numValues()):
-                            fd = fd_array.getValue(i)
-                            point = {}
-                            if fd.hasElement("date"):
-                                point["date"] = fd.getElementAsString("date")
-                            if fd.hasElement(field):
-                                point[field] = fd.getElementAsString(field)
-                            out.append(point)
-            if event.eventType() == blpapi.Event.RESPONSE:
-                break
+        for msg in self._drain(timeout_total=90):
+            if not msg.hasElement("securityData"):
+                continue
+            sd = msg.getElement("securityData")
+            sec = sd.getElementAsString("security")
+            if sd.hasElement("securityError"):
+                continue  # batch contract: one bad ticker -> empty list, not fatal
+            if sd.hasElement("fieldData"):
+                fd_array = sd.getElement("fieldData")
+                out = results.setdefault(sec, [])
+                for i in range(fd_array.numValues()):
+                    fd = fd_array.getValue(i)
+                    point = {}
+                    if fd.hasElement("date"):
+                        point["date"] = fd.getElementAsString("date")
+                    if fd.hasElement(field):
+                        point[field] = fd.getElementAsString(field)
+                    out.append(point)
         return results
 
     # =========================================================================
@@ -473,37 +569,36 @@ class BBG:
         self.session.sendRequest(request)
 
         results: List[Dict[str, Any]] = []
-        while True:
-            event = self.session.nextEvent(15000)
-            if event.eventType() in (blpapi.Event.RESPONSE,
-                                     blpapi.Event.PARTIAL_RESPONSE):
-                for msg in event:
-                    if msg.hasElement("securityData"):
-                        sd = msg.getElement("securityData")
-                        for i in range(sd.numValues()):
-                            sec = sd.getValue(i)
+        for msg in self._drain(timeout_total=90):
+            if not msg.hasElement("securityData"):
+                continue
+            sd = msg.getElement("securityData")
+            for i in range(sd.numValues()):
+                sec = sd.getValue(i)
 
-                            if sec.hasElement("securityError"):
-                                err = sec.getElement("securityError")
-                                raise ValueError(
-                                    f"Security error for {security}: "
-                                    f"{err.getElementAsString('message')}"
-                                )
+                if sec.hasElement("securityError"):
+                    err = sec.getElement("securityError")
+                    raise ValueError(
+                        f"Security error for {security}: "
+                        f"{err.getElementAsString('message')}"
+                    )
 
-                            if sec.hasElement("fieldData"):
-                                fd = sec.getElement("fieldData")
-                                if fd.hasElement(field):
-                                    bulk = fd.getElement(field)
-                                    for j in range(bulk.numValues()):
-                                        row_elem = bulk.getValue(j)
-                                        row = {}
-                                        for k in range(row_elem.numElements()):
-                                            elem = row_elem.getElement(k)
-                                            row[elem.name()] = elem.getValueAsString()
-                                        results.append(row)
+                fex = _field_exceptions(sec)  # raises on field-level quota
+                if field in fex:
+                    raise ValueError(
+                        f"Field error for {security}.{field}: {fex[field]}")
 
-            if event.eventType() == blpapi.Event.RESPONSE:
-                break
+                if sec.hasElement("fieldData"):
+                    fd = sec.getElement("fieldData")
+                    if fd.hasElement(field):
+                        bulk = fd.getElement(field)
+                        for j in range(bulk.numValues()):
+                            row_elem = bulk.getValue(j)
+                            row = {}
+                            for k in range(row_elem.numElements()):
+                                elem = row_elem.getElement(k)
+                                row[elem.name()] = elem.getValueAsString()
+                            results.append(row)
 
         return results
 
@@ -565,9 +660,17 @@ def bloomberg_setup(verbose=True):
     from bloomberg_connect import connect
     result = connect(verbose=verbose)
     if not result:
+        # Documented gotcha: the Step-7 test pull occasionally times out on the
+        # FIRST attempt even when the connection is fine. Retry exactly once
+        # (bounded — never loop) before declaring the connection down.
+        if verbose:
+            print("Bloomberg setup attempt 1 failed; retrying once...")
+        time.sleep(3)
+        result = connect(verbose=verbose)
+    if not result:
         raise RuntimeError(
-            "Bloomberg connection setup failed. "
-            "Is Bloomberg Terminal running on Windows in Parallels?"
+            "Bloomberg connection setup failed after 2 attempts. "
+            "Is Bloomberg Terminal running and logged in on Windows in Parallels?"
         )
     return result
 

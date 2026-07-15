@@ -415,3 +415,75 @@ Rule: always filter dropna(sales_rev_turn()) or security type into equitiesUniv 
 Per-country table: external/fundamentals_coverage_by_country.csv; analysis in
 global-equities.md. BQL compute note: each universe-wide count took ~1-2 min; three such
 queries is a comfortable single-session load, well inside the ~8-10/day envelope.
+
+## 2026-06-18 — Account-wide block: "Workflow review needed" (LIMIT / -4002 / WORKFLOW_REVIEW_NEEDED)
+While probing intraday bars for an SMT backtest, EVERY request — including a plain
+`AAPL US Equity` `PX_LAST` — failed with:
+`category=LIMIT subcategory=WORKFLOW_REVIEW_NEEDED code=-4002 message=Workflow review needed. [nid:23926]`
+The session/connection itself was healthy (starts in 0.4s, //blp/refdata opens fine) — this is
+an ACCOUNT-WIDE data gate, not ticker/strategy specific, so no code change works around it.
+`-4002` is the limit/cap family (see limits.md). The `WORKFLOW_REVIEW_NEEDED` subcategory was
+new (undocumented before today). Per the FAIL-IS-FAIL/quota policy: STOP, do NOT retry — a LIMIT
+breach deepens on retry. Resolution is TERMINAL-SIDE, not Python: check the Terminal for a
+review/acknowledgment popup; `IAM<GO>`/`DAPI<GO>` for API entitlement status; chat the help desk
+with the nid (here nid:23926) so they can look up the exact block; if it's the monthly
+unique-securities cap it clears on the 1st. Until cleared, NO data pulls of any kind succeed.
+
+## 2026-07-05 — Industrial Production YoY: guess-the-ticker fails, instrument search + recency-check wins (ASADO regime_factor_selection)
+Task: resolve monthly IP-YoY tickers for all 34 T2 countries (PRD Regime-Conditional
+Factor Selection §2.1). Full verified map now in proven-tickers.md.
+Three lessons, each cost a wasted probe round:
+1. GUESSING PATTERNS IS ~50% AT BEST. The `[CC]IPIYOY Index` pattern (from the CPI-YoY
+   code map) resolved only ~7/29 to-discover countries; IP release tickers are far more
+   idiosyncratic than CPI (BZIPYOY%, POISCYOY, VOPIMFGY, SRINGINY, TUIOWDYY, THMPIN2Y…).
+   The fix that worked: `//blp/instruments` `instrumentListRequest` with
+   `query="<Country> Industrial Production"` + `yellowKeyFilter=YK_FILTER_INDX`, read the
+   descriptions, pick the headline total-YoY line. Metadata search is QUOTA-FREE — always
+   prefer it over burning ref-probes on guessed tickers. (bbg.py doesn't wrap it; open the
+   service on `bbg.session` directly: `openService("//blp/instruments")`, parse the
+   `results` array's `security`/`description` elements.)
+2. STALE TICKERS RETURN A FROZEN PX_LAST WITH NO ERROR. `NEIPIYOY` (NL, dead 2003),
+   `THMPIYOY` (TH, dead 2010), `TUIPIYOY` (TR, dead 2009) all resolved with a
+   plausible-looking recent-ish PX_LAST and a valid NAME — but their history ENDS years
+   ago. A snapshot ref() cannot detect this. Fix: after name/px validation, pull the
+   history and reject if `max(date) < recency_floor` (used 2024-06). This flipped 3 false
+   accepts into correct rejects → forced finding the live replacements (EUIPNLYY, THMPIN2Y,
+   TUIOWDYY).
+3. NAME truncates to ~30 chars: Korea `KOIPIYOY` → "South Korea IP-Mining/Manufact" — a
+   keyword filter requiring "MANUFACTURING" wrongly rejected a known-good series. Match
+   short stems (MANUFACT, MINING). Also: `EHIU[iso2]Y` = uniform cross-country "IP
+   Historical YoY" but ANNUAL (~27 pts); `ECIU[iso2]` = FORECASTS not actuals. Australia
+   genuinely has no monthly IP (ABS publishes quarterly) — AUIPMUY is annual; honest
+   attrition, not a lookup failure.
+
+## 2026-07-06 — policy-rate tickers: 4 dead, alternates verified; MONTHLY periodicity trap (T2 Factor Timing Fuzzy)
+
+- DEAD tickers from the proven policy-rate map: `PORTEFCT` (Poland), `PPCBKRPO` (Philippines),
+  `TABIRATE` (Taiwan), `TRINT1W` (Turkey) — all return empty history (not security errors).
+  Verified alternates: Poland `POREANN Index` (NBP reference rate announce, 2000+),
+  Philippines `PPCBON Index` (BSP overnight, 2000+), Taiwan `TWBR Index` (base rate, 2003+),
+  Turkey `TUBR1WRA Index` (1-week repo announce, 2010+). `TAREDSCR`/`PHCBIRAT` are invalid.
+- ⚠️ **MONTHLY periodicity silently drops months with no print for event-driven series**
+  (policy rates print only on decision days): `FDTR Index` MONTHLY returned 226 of 317
+  months while DAILY has the full history. For policy rates / any sparse series, pull
+  DAILY and resample('MS').last().ffill() yourself.
+- Fix location: "T2 Factor Timing Fuzzy/Experiments Return Ideas/pull_short_rates_bbg.py".
+
+## 2026-07-12 — ECO_RELEASE_DT is BDH-able (release-day stamping unlocked); CESI entitled; global futures generics verified (Economic Surprise Lab probe)
+Finding 1 — `ECO_RELEASE_DT` pulls FULL HISTORY via plain BDH on ECO release tickers, one
+  release date per observation period (NFP TCH Index: 354 rows 1997+; CPI YOY Index: 285 rows
+  2002+, value format `YYYYMMDD.000000`). Combined with ACTUAL_RELEASE + BN_SURVEY_MEDIAN this
+  gives (reference period, first print, consensus, release date) per observation — everything
+  needed to stamp surprises on the day they hit the tape. `ECO_RELEASE_TIME` /
+  `ECO_FUTURE_RELEASE_DATE` work as ref snapshots for the NEXT release (intraday timestamp).
+Finding 2 — ACTUAL_RELEASE and BN_SURVEY_MEDIAN history on US majors goes far deeper than the
+  "~2015" rule of thumb: NFP survey 1997+, CPI YOY survey 2003+. The 2015 floor applies to
+  smaller-country series, not US headline releases. NOTE: ACTUAL_RELEASE returns
+  "BAD_FLD: Field not applicable" on a ReferenceDataRequest — it is a HISTORY-ONLY field;
+  BAD_FLD on ref does NOT mean the field is dead.
+Finding 3 — Citi Economic Surprise Indices are entitled on this terminal: CESIUSD, CESIEUR,
+  CESIEM, CESIG10, CESICNY Index all live, daily history from 2003-01-01 (~6,050 rows).
+Finding 4 — Global bond/equity futures generics all resolve with daily history 2000+:
+  TY1/TU1 (UST 10y/2y), RX1 (Bund), JB1 (JGB), "G 1" (Gilt — note the space), XM1 (AU 10y),
+  CN1 (Canada 10y) Comdty; ES1, VG1 (EuroStoxx), NK1 (Nikkei/OSE), HI1 (Hang Seng),
+  PT1 (TSX 60) Index. (Session: eco_surprise_probe.py, scratchpad, 2026-07-12.)

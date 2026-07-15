@@ -1,75 +1,113 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Guidance for Claude Code (claude.ai/code) working in this repository. Global rules
+(light mode, doc headers, `file://` links, FAIL IS FAIL, Bloomberg-data backups) live
+in `/Users/arjundivecha/Dropbox/AAA Backup/CLAUDE.md` and are not repeated here.
 
-# OpusBloomberg — Bloomberg BLPAPI Connection Library
+## Purpose
 
-This repo is the Bloomberg data access layer for all of Arjun's repos (ASADO and others import it via `sys.path`). It is a connectivity library plus a **Bloomberg knowledge base**. Cross-repo usage instructions live in the parent CLAUDE.md at `/Users/arjundivecha/Dropbox/AAA Backup/CLAUDE.md`; the `claude-skill/` directory here is the installed `bloomberg-skill` Claude skill (symlinked from `~/.claude/skills/bloomberg-skill`) — **keep SKILL.md in sync when changing the API surface**.
+OpusBloomberg is the Bloomberg data-access layer for **every** Bloomberg-using repo Arjun
+owns (ASADO, 13F, 200-week-quality, Market Top, BloomEconomicBook, and others import it via
+`sys.path`). It is two things: (1) a small connectivity library that bridges macOS Python
+`blpapi` to a Bloomberg Terminal running inside a Parallels Windows 11 VM, and (2) a curated
+**Bloomberg knowledge base** under `claude-skill/references/`. The public surface
+(`BBG`, `bloomberg_setup`, `connect`) is a shared interface — **do not change its signatures**;
+downstream repos import it by absolute path.
+
+## Architecture map (load-bearing files, absolute paths)
+
+- `/Users/.../OpusBloomberg/bbg.py` — the `BBG` session class (`ref`, `ref_batch`, `hist`,
+  `hist_batch`, `bds`, `ping`), typed error classes (`BloombergError`,
+  `BloombergQuotaError`), `detect_vm_ip()`, and `bloomberg_setup()`. This is the module
+  downstream repos import.
+- `/Users/.../OpusBloomberg/bloomberg_connect.py` — one-time plumbing: 7-step `connect()`
+  (VM check → Terminal check → start bbcomm → port forward → firewall → TCP test → live pull),
+  logs to `outputs/connection_log.txt`.
+- `/Users/.../OpusBloomberg/__init__.py` — re-exports `BBG` and `connect` for package imports.
+- `/Users/.../OpusBloomberg/claude-skill/` — the installed `bloomberg-skill` (symlinked from
+  `~/.claude/skills/bloomberg-skill`). `SKILL.md` + `references/` are the knowledge base.
+- `/Users/.../OpusBloomberg/bloomberg-api-staying-within-limits.md` — full API-quota guide.
 
 ## Knowledge base — claude-skill/references/
 
-The general-purpose Bloomberg knowledge corpus (built 2026-06-11 from all Bloomberg-using repos + external docs; expanded 2026-06-12 via deep web research). Before any Bloomberg data task, read the relevant file: `data-catalog.md` (what exists, all services incl. BSRCH/tasvc, ticker/override construction), `fields.md` (proven mnemonics + gotchas), `proven-tickers.md` (verified 34-country macro/ETF/index ticker maps), `bql.md` (EXCEL unlock, grammar, capacity), `bql-extended.md` (verified BQL parameter names, CDS/curves/ratings/axes patterns, 27 test queries), `limits.md` (quota rules), `lessons.md` (append-only gotcha log), `repo-index.md` (working code across repos), `external-sources.md` (archived artifacts in `external/`, incl. the 2,500-item BQL field parquet and the Bloomberg services-map toml).
-
-**Learning rule:** every newly discovered gotcha, workaround, or verified ticker gets APPENDED to `references/lessons.md` (dated, with repo + fix) in the same session it's learned; broadly useful facts also get folded into the relevant reference file.
+Built 2026-06-11 from all Bloomberg-using repos + external docs; expanded 2026-06-12 via deep
+web research. Before any Bloomberg data task, read the relevant file: `data-catalog.md` (what
+exists: services incl. BSRCH/tasvc, ticker/override construction), `fields.md` (proven
+mnemonics + gotchas), `proven-tickers.md` (verified 34-country macro/ETF/index maps),
+`bql.md` + `bql-extended.md` (the EXCEL unlock, grammar, verified queries, capacity),
+`global-equities.md` (universe sizing, MSCI membership wall), `limits.md` (quota rules),
+`lessons.md` (append-only gotcha log), `repo-index.md` (working code across repos),
+`external-sources.md` + `external/` (archived corpus incl. the BQL field parquet and
+services-map toml). **Learning rule:** every new gotcha/workaround/verified ticker gets
+APPENDED to `references/lessons.md` (dated, with repo + fix) in the same session it's learned.
 
 ## Commands
 
-All Bloomberg code MUST run under the shared conda env at `.venv` (Python 3.12, blpapi 3.25.12.1):
+All Bloomberg code MUST run under the shared conda env at `.venv`
+(**verified 2026-07-06: Python 3.12.12, blpapi 3.25.12.1**):
 
 ```bash
-# Full connection setup (7 steps: VM check → Terminal check → bbcomm → port forward → firewall → TCP test → live data pull)
+# Full connection setup (must have Terminal open + logged in on the Parallels VM first)
 conda run -p "/Users/arjundivecha/Dropbox/AAA Backup/A Working/OpusBloomberg/.venv" python bloomberg_connect.py
 
-# Run the built-in end-to-end tests (ref, ref_batch, hist, ping against live Bloomberg) — this is the test suite
+# Built-in end-to-end tests (ref, ref_batch, hist, ping against a live Terminal) — this is the suite
 conda run -p "/Users/arjundivecha/Dropbox/AAA Backup/A Working/OpusBloomberg/.venv" python bbg.py
 
-# Install additional packages (env is shared by every downstream repo — be conservative)
+# Add a package (env is shared by every downstream repo — be conservative)
 conda install -p "/Users/arjundivecha/Dropbox/AAA Backup/A Working/OpusBloomberg/.venv" -c conda-forge <package>
 ```
 
-There is no lint config or pytest suite; verification = running `bbg.py` against a live Terminal. Tests require Bloomberg Terminal open and logged in on the Windows 11 Parallels VM — there is no mock mode, and per the FAIL-IS-FAIL policy, do not add one.
+`bloomberg_connect.py` and `bbg.py` were **verified working 2026-07-06 13:45** (full 7-step
+pass, AAPL live pull, VM IP `10.211.55.3`) per `outputs/connection_log.txt`; they were **not
+re-run this session** (a live pull requires the Terminal). There is no lint/pytest config and
+**no mock mode** — verification = running against a live Terminal, and per FAIL-IS-FAIL do not
+add a mock. (Offline unit tests of the *pure* parsing/quota logic — no live data — are welcome
+and proposed in FABLE.md; that is not a mock.)
 
-## Architecture
+## Data locations (absolute paths)
 
-```
-macOS Python (blpapi) ──TCP:8194──> Windows 11 VM (Parallels, IP auto-detected)
-                                        │ netsh portproxy: <vm_ip>:8194 → 127.0.0.1:8194
-                                    bbcomm.exe (BLPAPI server, listens on localhost only)
-                                        │
-                                    Bloomberg Terminal → Bloomberg servers
-```
+- Connection log: `/Users/.../OpusBloomberg/outputs/connection_log.txt` (append-only; ~800 KB).
+- Knowledge-base binaries: `/Users/.../OpusBloomberg/claude-skill/references/external/`
+  (~23 MB of parquet/PDF/CSV, tracked in git).
+- `outputs/` is **gitignored**; anything you must keep goes elsewhere or gets committed explicitly.
 
-Key facts that explain the code:
+## Conventions & gotchas (do not rediscover)
 
-- **bbcomm.exe only listens on 127.0.0.1**, which is why the netsh port-forward exists. Port forwarding and the firewall rule persist across Windows reboots; **bbcomm does not** — `bloomberg_connect.py` restarts it via `prlctl exec`.
-- **VM IP is auto-detected**, never hardcoded. Parallels switches subnets between shared (`10.211.55.x`) and bridged (`10.0.1.x`) mode. `detect_vm_ip()` in `bbg.py` queries `ipconfig` on the VM via `prlctl`, then TCP-probes each candidate IP on port 8194 (adding a portproxy rule on the fly if needed). `BBG()` calls it automatically when no host is passed.
-- **All host-side control of Windows goes through `prlctl exec "Windows 11" cmd.exe /c ...`** — starting bbcomm, netsh, tasklist checks. `VM_NAME` and `BBCOMM_PATH` live in `bloomberg_connect.py`; `DEFAULT_PORT` (8194) and `VM_NAME` also in `bbg.py`.
-- **The Step-2 Terminal process check is a heuristic only.** `prlctl` tasklist can miss Terminal processes in another Windows session while data pulls still work, so it warns and continues; the Step-7 live data pull is the authoritative gate.
-- **Two layers**: `bloomberg_connect.py` (one-time plumbing setup, logs to `outputs/connection_log.txt`) and `bbg.py` (the `BBG` session class + `bloomberg_setup()`, which just imports and runs `bloomberg_connect.connect()`).
-
-## BBG class API (bbg.py)
-
-| Method | Bloomberg request | Returns |
-|---|---|---|
-| `ref(sec, fields)` | ReferenceDataRequest | `{field: value}` for one ticker |
-| `ref_batch(secs, fields)` | ReferenceDataRequest | `{ticker: {field: value}}` |
-| `hist(sec, fields, start, end, periodicity, currency)` | HistoricalDataRequest | `[{"date": ..., field: ...}]` (dates `YYYYMMDD` in, `YYYY-MM-DD` out) |
-| `hist_batch(secs, field, ...)` | one HistoricalDataRequest for N securities | `{ticker: [rows]}`; `calendar_fill=True` mimics Excel BDH all-calendar-days fill |
-| `bds(sec, field, overrides)` | ReferenceDataRequest (bulk field) | list of row dicts |
-| `ping()` | AAPL PX_LAST | bool health check |
-
-All values come back **as strings** (`getElementAsString`) — callers convert. Prefer the batch methods: one request for N securities mirrors Excel BDH batching and costs one round-trip instead of N.
-
-## Hard-won gotchas (do not rediscover these)
-
-- **`bloomberg_setup()` sometimes fails on first attempt** (Step-7 test pull times out). Retry once before concluding the connection is down.
-- **`FUND_HOLDINGS` / `FUND_ALL_HOLDINGS` / `CURRENT_PORT_HOLDINGS` / `INDX_MWEIGHT_HIST` via `bds()` are silently BLOCKED** over this API — 0 rows, no error, even for SPY. Use BQL `holdings(...)` instead.
-- **BQL works over this connection but only with the EXCEL unlock**: open `//blp/bqlsvc`, create a `sendQuery` request, and set `request.getElement("clientContext").setElement("appName", "EXCEL")`. Without it Bloomberg returns a misleading "User not authorized to use BQL" error that is NOT an entitlement problem. Reference implementation: `/Users/arjundivecha/Dropbox/AAA Backup/A Working/13F/scripts/screen_hedge_funds_bql.py`. Full pattern in `claude-skill/SKILL.md`.
-- **API quotas: a quota error means STOP, not retry** (`#N/A Daily Capacity` = 500k daily hits; `#N/A Limit` = monthly unique-securities cap; retries deepen the breach). Hits = securities × fields per refresh; the first pull of a new ticker in a month is the expensive one, repeats are free. Full guide: `bloomberg-api-staying-within-limits.md`.
-- **Bloomberg data is precious** — downstream pipelines must back up pulled data before re-running anything that overwrites it (see parent CLAUDE.md).
+- **All values come back as strings** (`getElementAsString`) — callers convert. Prefer the
+  batch methods: one request for N securities mirrors Excel BDH batching, one round-trip not N.
+- **VM IP is auto-detected, never hardcoded.** Parallels flips subnets (shared `10.211.55.x`,
+  bridged `10.0.1.x`) and also exposes link-local `169.254.x` / Hyper-V `172.x` to ignore.
+- **`bloomberg_setup()` sometimes fails on the first attempt** (Step-7 test pull times out).
+  It retries exactly once internally — do not add more retries.
+- **The Step-2 Terminal-process check is a heuristic only** — `prlctl tasklist` can miss
+  Terminal processes in another Windows session while pulls still work; Step 7 is the real gate.
+- **BQL works over this connection but only with the EXCEL unlock**: open `//blp/bqlsvc`,
+  `sendQuery`, set `clientContext.appName = "EXCEL"`. Without it you get a misleading "User not
+  authorized to use BQL" that is NOT an entitlement problem. Ref: `13F/scripts/screen_hedge_funds_bql.py`.
+- **`FUND_HOLDINGS` / `FUND_ALL_HOLDINGS` / `CURRENT_PORT_HOLDINGS` / `INDX_MWEIGHT_HIST` via
+  `bds()` are silently BLOCKED** over this API (0 rows, no error, even for SPY). Use BQL `holdings(...)`.
+- **Quota errors mean STOP, not retry.** `#N/A Daily Capacity` = 500k daily hits; `#N/A Limit`
+  = monthly unique-securities cap; retries deepen the breach. `BloombergQuotaError` is raised
+  and is non-retryable by contract. Full guide: `bloomberg-api-staying-within-limits.md`.
+- **Batch error contract:** `ref_batch`/`hist_batch` map a bad ticker to `{"error": ...}` /
+  empty list so one bad name doesn't kill the batch. Single-ticker `hist`/`bds` raise instead.
+  Preserve both behaviors.
+- **conda-run heredoc gotcha** (commit 346f0fd) and **bqlsvc returns JSON strings** (commit
+  56db3a1) — see `lessons.md` for the exact workarounds.
 
 ## Modifying this library
 
-- The `.venv` env and the `BBG` API are shared by all downstream repos — treat both as a public interface; don't break signatures.
-- Errors must fail loudly (FAIL IS FAIL): connection failures raise `ConnectionError` with actionable messages, security errors raise `ValueError`. Exception: `ref_batch`/`hist_batch` map errored securities to an `{"error": ...}` entry / empty list so one bad ticker doesn't kill a batch — preserve that behavior.
-- After changes, update `README.md` and, if the usage pattern changed, `claude-skill/SKILL.md` and the parent CLAUDE.md's Bloomberg section.
+Treat `.venv` and the `BBG` API as a public interface — don't break signatures or the env for
+downstream repos. After changes, update `README.md` and, if the usage pattern changed,
+`claude-skill/SKILL.md` and the parent CLAUDE.md's Bloomberg section (keep them in sync).
+
+## Current state
+
+- **Active standing infrastructure**, connection verified working today (2026-07-06).
+- **Uncommitted working-tree changes** exist on `bbg.py`, `bloomberg_connect.py`, and three
+  skill files (`claude-skill/SKILL.md`, `references/lessons.md`, `references/proven-tickers.md`),
+  plus untracked `references/askb-discovery.md`. Review/commit these before large edits.
+- **Known issue (see FABLE.md P0):** VM-IP resolution is implemented twice with divergent
+  logic — `bbg.py:detect_vm_ip()` (lines 136-203) accepts `169.254.x`/`172.x` and hardcoded
+  fallbacks; `bloomberg_connect.py:check_vm_running()` (lines 97-176) filters them and refuses
+  fallbacks. `BBG(host=None)` uses the looser path, so it can silently bind to a stale IP.
