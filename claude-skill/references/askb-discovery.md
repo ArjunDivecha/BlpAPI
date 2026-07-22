@@ -107,3 +107,46 @@ Launcher: `scripts\run-http.cmd`. Real interpreter (the Store alias won't run no
   `%TEMP%` is SYSTEM's, not arjundivecha's — read the absolute path).
 - Encoding: server forces UTF-8 on subprocess stdout (Windows default cp1252 mangled em-dashes
   into `â€"`). Verified clean on the muni recipe 2026-06-17.
+
+## Self-healing + monitoring (added 2026-07-22)
+
+**What broke:** the guest rebooted 2026-07-21 09:23. `ASKB-HTTP` had an
+**onlogon-only** trigger, so the server never came back, and the outage was
+discovered a day later only when a Mac session got `ConnectionRefused`.
+
+**Fix 1 — the task now self-heals.** `ASKB-HTTP` carries a **CalendarTrigger**
+(daily, `<Repetition>` every `PT10M`, indefinite) *in addition to* the logon
+trigger. Every 10 minutes it attempts to start; if the server is already healthy
+the attempt is a no-op, because the task is `MultipleInstancesPolicy=IgnoreNew`
+**and** `run-http.cmd` runs python in the FOREGROUND (so a live server means a
+live task instance). Verified by killing python and watching it return unaided in
+~190s.
+
+> **Trap:** putting the `<Repetition>` on the **LogonTrigger** does NOT arm it —
+> `schtasks /query /v` shows `Next Run Time: N/A`. A logon trigger's repetition
+> only starts when a logon event fires, so re-registering the task after logon
+> leaves it inert. It must be a **CalendarTrigger** to fire on wall-clock time.
+> Always confirm with:
+> `schtasks /query /tn ASKB-HTTP /fo LIST /v | findstr /i "Next Run"` →
+> must show a real time and `Repeat: Every: 0 Hour(s), 10 Minute(s)`.
+
+Restorable copy of the working task definition:
+`claude-skill/references/askb-ops/ASKB-HTTP.task.xml`
+```
+prlctl exec "Windows 11" cmd.exe /c "schtasks /create /tn ASKB-HTTP /xml <path-in-guest> /f"
+prlctl exec "Windows 11" cmd.exe /c "schtasks /run /tn ASKB-HTTP"
+```
+
+**Fix 2 — NightWatch watches it.** The `askb_bridge` preflight
+(`NightWatch/overseer/preflight.py`, every pass) TCP-probes 8765 and alerts ONLY
+when the VM is running AND Bloomberg's 8194 answers but 8765 is dead — i.e. the
+machine is in Bloomberg-working state but this bridge specifically died. A
+powered-off VM or logged-out Terminal is `bloomberg_vm`'s alert, not a second
+alarm for the same cause. The alert text names the fix command.
+
+**Editing the task from macOS — quoting gotcha.** `prlctl exec ... powershell
+-Command "...<Trigger>..."` fails with `ExpectedValueExpression`: the `<` and `>`
+are eaten as shell redirection en route to the guest. Use
+`powershell -NoProfile -EncodedCommand <base64-utf16le>` instead. Also note
+`Get-ScheduledTask`/`Set-ScheduledTask` are NOT available in that context — edit
+the exported XML and re-import with `schtasks /create /xml ... /f`.
