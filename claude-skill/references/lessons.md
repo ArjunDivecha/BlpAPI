@@ -691,3 +691,37 @@ cross-validate. WSH corporate events reached through the **Interactive Brokers T
   announced 2025-08-11. Two unrelated vendors matching is decent evidence both are real.
 - Requests are per-conId and sequential, so a universe-scale pull is thousands of round trips —
   check IBKR pacing limits before attempting an S&P 500 x 8-year extract.
+
+## 2026-07-27 — Point-in-time Russell membership WORKS in BQL (survivorship-free universes) (AnalystDays)
+Contradicts the assumption that PIT index membership is a dead end here — the MSCI wall in
+`global-equities.md` does NOT apply to Russell.
+- **`get(name()) for(members('RAY Index', dates=2019-06-30))` works** and, crucially, returns
+  companies that have since delisted, as Bloomberg inactive IDs (e.g. `1812209D UW Equity`).
+  Same for `SPX Index`. Verified across 2018-2026 June snapshots.
+- Taking the **union of 9 annual Russell 3000 snapshots gives 5,120 unique securities vs 2,998
+  in the current membership** — i.e. a current-members-only universe silently omits **41%** of
+  the names that were ever in the index. That is the survivorship bias, quantified.
+- **Trap: the `TICKER` field for inactive/secondary lines returns Bloomberg's internal code**
+  (`9666627D`), not a real exchange ticker. Anything downstream that expects a tradeable symbol
+  must test `str.isalpha()` first, or use `ID_ISIN` (5,118 of 5,120 populated).
+- Cost note: membership queries are cheap, but resolving identifiers touches every unique
+  security once and so bites the MONTHLY UNIQUE-SECURITIES cap — 5,120 names in this case.
+  Cache the result (this project writes `universe/universe.parquet` and skips resolved names).
+
+## 2026-07-27 — IBKR contract resolution by ISIN: exchange must be OMITTED (AnalystDays)
+For mapping a Bloomberg universe onto IBKR conIds (needed for WSH event pulls):
+- **`Contract(secType='STK', exchange='SMART', secIdType='ISIN', secId=...)` FAILS** with
+  "No security definition has been found" even for securities IBKR definitely carries.
+  **Omitting `exchange` entirely works**: `Contract(secType='STK', currency='USD',
+  secIdType='ISIN', secId=...)`. This is the single highest-yield fix.
+- Resolution rates measured on random samples of the Russell union: **current members 60/60 =
+  100%; dropped/delisted 43/60 = 72%** (~88% of the 5,120-name universe overall). IBKR simply
+  has no contract for ~28% of delisted names, so a residual survivorship gap remains on the
+  IBKR side even with a survivorship-free Bloomberg universe — state it, don't hide it.
+- Dropping `currency` as a further fallback resolves more names but returns **"Ambiguous
+  contract"** matches on foreign lines (German XETRA/GETTEX in EUR). Try ISIN+USD FIRST so US
+  lines win; only genuinely non-US-listed names fall through to the ambiguous branch.
+- Throughput: WSH `reqWshEventData` is ~0.12s/request and one request covers a security's
+  ENTIRE 2018-2026 history (`totalLimit>=1000`; NVDA returns 565 records and saturates). No
+  pacing violations over rapid sequential calls. A 5,120-name universe pull runs at ~4-5
+  securities/sec including contract qualification — roughly 20 minutes end to end.

@@ -6,8 +6,8 @@ repo_name: OpusBloomberg
 github_repo: ArjunDivecha/Bloomberg-API-Skill
 session_id: dfdbe285-2cd7-40fc-8359-b6c21846717d
 source_file: dfdbe285-2cd7-40fc-8359-b6c21846717d.jsonl
-exported_at: 2026-07-27T19:21:20.428960+00:00
-export_base_commit_sha: 55c16c6a2a1280a9946fba1227e4346954ca9172
+exported_at: 2026-07-27T19:32:49.909563+00:00
+export_base_commit_sha: 3481e49604cd3e4867fef4936a2bed92dd28e66b
 redacted: true
 ---
 
@@ -371,3 +371,54 @@ The email opens by noting you hold an IBKR account (so Enchilada Pro is the natu
 
 
 **Assistant:** Clean win — and note **AMD's Analyst Day 2025-11-11 announced 2025-08-11, exactly matching Bloomberg's independent record**. Let me pin down the history floor, since Bloomberg says NVDA held Investor Days in 2013–2017.
+
+
+**Assistant:** **It works. WSH gives us the announcement date that Bloomberg, EDGAR and Alpha Vantage all failed to supply.**
+
+| Need | Field | Fill |
+|---|---|---|
+| Announcement date (t0) | `announce_date` | **463/466 = 99.4%** |
+| Event date (t1) | `start_date` | 100% |
+| Is it an analyst day | `wshe_ic_type == "Analyst Day"` | 25 of 466 (6 names) |
+| Company- vs broker-hosted | `organizer` (`"NONE"` = company) | 100% |
+| Held vs cancelled | `wshe_event_status` | 100% |
+
+Lead times are realistic — median **38 days**, IQR 13–78, max 285, with **82% at ≥7 days**. Compare Bloomberg: 0% fill before 2023.
+
+**Independent cross-validation:** WSH has AMD's Analyst Day on 2025-11-11 announced 2025-08-11. Bloomberg independently reports the same pair. Two unrelated vendors agreeing is good evidence these dates
+
+
+**User:** yes lets use the 30 day free trial to max effect and get as much data asd we can
+
+
+**Assistant:** Let me first find the request limits so I can size the job properly — that determines whether this is a 1-hour or 10-hour pull.
+
+
+**Assistant:** One request covers all of 2018–2026 (565 records for NVDA), at ~0.12s with no throttling. So a 3,000-name pull is minutes, not hours. Let me get the widest universe I can — and try for point-in-time membership to limit survivorship bias.
+
+
+**Assistant:** **Point-in-time Russell membership works** — and it returns delisted names (those numeric codes), so I can build a survivorship-free universe. That matters a lot for a backtest. Let me build it.
+
+
+**Assistant:** Parquet is written; only the xlsx atomic write broke (pandas can't infer an engine from a `.tmp` extension). Fixing.
+
+
+**Assistant:** **5,120 unique securities** — 2,998 current and **2,122 that dropped out or delisted**. A current-members list would have silently omitted 41% of the universe. Now the WSH pull.
+
+
+**Assistant:** Testing on 40 names before launching the full run.
+
+
+**Assistant:** First 40 names alphabetically are all delisted codes, so that told me little. Let me test contract resolution properly — including whether ISIN lookup works at all.
+
+
+**Assistant:** Two real problems found: **ISIN lookup only works without an exchange** (SMART fails), and Bloomberg's `TICKER` field returns its internal code for many of these lines. Let me fix and measure the resolution rate on a random sample before committing to the full run.
+
+
+**Assistant:** **100% resolution for current names, 72% for delisted** — so ~88% of the universe overall. Launching the full run in the background.
+
+
+**Assistant:** Running at 5.3/s, ETA ~16 min. Let me watch for completion.
+
+
+**Assistant:** The pull is running in the background. While it works, let me record the setup findings.
