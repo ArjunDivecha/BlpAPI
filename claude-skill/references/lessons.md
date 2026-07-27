@@ -528,3 +528,61 @@ Verified live (conda env, 2026-07-15):
     Practical non-US proxy: per-country-ETF `SHORT_INT` (already proven in proven-tickers.md
     for country ETFs, e.g. EWJ/EEM both return full semi-monthly history back to 2020+; INDA
     returned empty — check per-ETF before relying on it).
+
+## 2026-07-15 — External-source rot found while planning Early Warning data pulls (Early Warning)
+- Yale `econ.yale.edu/~shiller/data/ie_data.xls` is a ZOMBIE: HTTP 200 but frozen at Sept 2023
+  (this is why Market Top's CAPE cache stalled at 2023-10). Live file = the `img1.wsimg.com/...ie_data.xls`
+  CDN link embedded in shillerdata.com's homepage; hash rotates, so re-scrape the page each pull
+  and verify latest month ≤2 months old.
+- Wilshire 5000 is fully DELISTED from FRED (WILL5000PR/IND and all successors gone; catalog search
+  returns zero). Buffett indicator: use NCBEILQ027S/GDP (reproduces the published Fed-based ~219%);
+  BBG W5000/WCAUUS Index are untested candidates for an intra-quarter numerator.
+- FRED BAML OAS 3-yr truncation now ACTIVE (obs start 2023-07-17) — confirms the earlier lesson;
+  FRED usable append-only, history stays Bloomberg LF98OAS/LUACOAS.
+- Nasdaq Data Link and Stooq are now behind JS challenges (Incapsula / proof-of-work) — not
+  scriptable via curl at all, regardless of API key. Do not plan pipelines on them.
+- Polygon key in .env.txt: hard 2-year lookback wall (403 past it) + aggressive throttling.
+- Richmond Fed SOS is directly downloadable (sos_recession_indicator.xlsx, needs browser UA);
+  Chicago Fed's own NFCI CSV is a ~11-week-stale snapshot — FRED NFCI is primary.
+
+## 2026-07-26 — Corporate-access / analyst-day events are NOT on the API; filings aren't either (AnalystDays)
+Probing whether the Cabrera-Kolokolova-Zhang "Analyst/Investor Days as a Trading Signal" paper is
+replicable from Bloomberg alone. Verified against a live Terminal, NVDA US Equity, 2015 window.
+- **There is no analyst/investor-day event history over BLPAPI.** `//blp/apiflds` FieldSearchRequest
+  for "investor day", "analyst meeting", "corporate event", "corporate access", "conference
+  presentation date", "investor relations event" returns NOTHING relevant — the mnemonics simply do
+  not exist in the API field dictionary. What exists is shareholder-meeting scoped and snapshot-only:
+  `LAST_CORP_MEETING_DT` / `LAST_CORP_MEETING_TYP` / `NEXT_CORP_MEETING_DT` / `NEXT_CORP_MEETING_TYP`.
+  On NVDA these returned `2026-06-24 / "Annual Shareholder"` — the AGM, not an analyst day.
+- **Those corp-meeting fields are snapshot-only**: `hist()` on them → `BAD_FLD: Not valid historical
+  field`. So there is no way to walk back the event calendar to 2015. EVTS<GO> data is Terminal-GUI /
+  Data-License territory, not DAPI.
+- **No SEC filing list over DAPI.** `CO_FILINGS`, `LATEST_FILINGS`, `SEC_FILINGS` are all
+  `BAD_FLD: Field not valid` via `bds()`. `COMPANY_FILINGS_AVAILABLE` → "Field not applicable to
+  security" even for NVDA; `FILING_STATUS` → None. The one useful crumb is
+  `CENTRAL_INDEX_KEY_NUMBER` (NVDA = `0001045810`), which is the join key to free SEC EDGAR
+  full-text/submissions API — that is the correct source for 8-K item-2.02/7.01/8.01 work.
+- **What DOES work cleanly** for event studies: `hist_batch` on `PX_LAST`,
+  `TOT_RETURN_INDEX_GROSS_DVDS`, `DAY_TO_DAY_TOT_RETURN_GROSS_DVDS` — 75 daily rows,
+  2014-12-12→2015-04-01, NVDA+AMD+INTC, **zero nulls**. Point-in-time `CUR_MKT_CAP` via `hist()`
+  also works (NVDA Mar-2015 ≈ $12.3bn, in USD **millions**, vs the current-snapshot `CUR_MKT_CAP`
+  which comes back in whole dollars — units differ between the historical and snapshot forms, do not
+  mix them). `GICS_SECTOR_NAME`/`GICS_INDUSTRY_NAME` are current-snapshot only → survivorship/
+  reclassification risk when matching peers historically.
+- **`hist_batch` gotcha:** each returned point is keyed by the FIELD NAME, not `'value'` —
+  `{'date': '2015-03-17', 'PX_LAST': '0.5813'}`. Parsing with `r.get('value')` silently yields an
+  empty frame with the right column shape (looks like a Bloomberg failure; it isn't).
+
+## 2026-07-26 — ASKB HTTP bridge: two new failure modes (AnalystDays)
+- `schtasks /query /tn ASKB-HTTP /v` showing **`Last Result: 1`** = `run-http.cmd` fell back to
+  `set PY=python`, the Windows Store alias, which will not execute from a scheduled task. Fix: launch
+  the real interpreter `C:\Users\arjundivecha\AppData\Local\Python\pythoncore-3.14-64\python.exe`.
+- **`ERROR: [Errno 11001] getaddrinfo failed`** in `askb_http.log` = a TRAILING SPACE on the
+  `set ASKB_HOST=0.0.0.0` line (uvicorn tries to resolve `"0.0.0.0 "`). Writing the .cmd with
+  chained `echo ...>>file` inside `prlctl exec cmd.exe /c` leaves trailing spaces on every line.
+  Write guest .cmd files with `powershell Set-Content -Encoding ASCII @('line1','line2')` instead.
+- **`{"error": "headless claude failed", "detail": "401 OAuth access token has expired"}`** — the
+  ASKB MCP server shells out to headless `claude` inside the guest, which has its own OAuth session.
+  Neither the Mac session nor the bridge can fix this: someone must run `claude` interactively in the
+  Windows VM and re-authenticate. `askb_status` still reports `available: true` in this state, so
+  status is NOT a sufficient health check for `askb_discover`.
