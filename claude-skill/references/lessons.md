@@ -586,3 +586,51 @@ replicable from Bloomberg alone. Verified against a live Terminal, NVDA US Equit
   Neither the Mac session nor the bridge can fix this: someone must run `claude` interactively in the
   Windows VM and re-authenticate. `askb_status` still reports `available: true` in this state, so
   status is NOT a sufficient health check for `askb_discover`.
+
+## 2026-07-27 — CORRECTION to yesterday's entry: analyst/investor days ARE available, via BQL `company_events()` (AnalystDays)
+The 2026-07-26 entry above concluded there is no analyst/investor-day event history on Bloomberg.
+That is **WRONG for BQL** and right only for DAPI reference fields. ASKB supplied the missing route
+and it validated over the live bridge. Corrected findings:
+- **`company_events(dates=range(YYYY-MM-DD, YYYY-MM-DD))` works over `//blp/bqlsvc`** and returns one
+  row per event with secondary columns: `FISCAL_PERIOD, MARKET_TIME, DATE, START_TIME, END_TIME,
+  TYPE, DATE_STATUS, DESCRIPTION, ANNOUNCED_DATETIME, ADDRESS, ATTENDEES`. Verified: NVDA Investor
+  Days on 2013-04-11, 2014-03-25, **2015-03-17**, 2016-04-05, 2017-05-10; AMD Analyst Day 2015-05-06.
+  Event history goes back to at least 2012.
+- **The `dates=range(...)` argument is REQUIRED for history.** Bare `company_events()` returns only
+  the next upcoming event (one row).
+- **`event_type='INVESTOR_DAY'` does NOT filter — it silently returns an empty result** (no error).
+  Filter client-side. And do NOT filter on `TYPE`: historically A/I days are typed
+  `SHAREHOLDER_MEETING` or `OTHER_SHAREHOLDER_MEETING`; the dedicated `INVESTOR_DAY` type only starts
+  appearing in recent years. Match on the `EVENT`/`DESCRIPTION` text instead.
+- **`ANNOUNCED_DATETIME` is NOT backfilled — this is the real wall.** Fill rate by event year across a
+  6-name sample (NVDA/AMD/INTC/MSFT/WMT/TSLA, 1,572 events): 2012-2018 = **0%**, 2019 = 1.4%,
+  2020 = 4.6%, 2021 = 0.8%, 2022 = 0%, 2023 = 10.3%, 2024 = 43.6%, 2025 = 87.2%, 2026 = 94.0%.
+  Of 23 analyst/investor days found, only 4 carry an announcement date, all 2025-2026. So any
+  strategy keyed on the ANNOUNCEMENT date is only backtestable from ~2024 forward on Bloomberg data.
+  Event dates alone go back much further.
+- **Large `company_events` payloads can fail to parse.** 7 of 30 ticker-window queries returned a
+  `result = "..."` blob that a naive regex extractor could not recover (no Bloomberg error — the data
+  is there). Keep windows to ~3 years and treat extraction failure as retryable, not as "no events".
+- Still true from the 2026-07-26 entry: none of this is reachable through DAPI reference fields, and
+  SEC filing lists (`CO_FILINGS`/`LATEST_FILINGS`/`SEC_FILINGS`) remain `BAD_FLD: Field not valid`.
+- Working executor: `.../A Working/AnalystDays/scripts/pull_company_events.py`.
+
+## 2026-07-27 — ASKB was typing into the BLOOMBERG COMMAND LINE, not ASKB (fixed) (AnalystDays)
+Arjun reported prompts landing in the Terminal instead of the chat; confirmed on screen — the
+Bloomberg command line held `SEAR i want to access bloomberg data programmatically, not` /
+"No results found for your query", i.e. a previous ASKB question had been **executed as a Terminal
+command**.
+- **Cause:** `askb.ps1`'s `send` action called `Click-Rel` (which only moves the cursor and clicks —
+  it never raises the window and never verifies) and then immediately `SendKeys ^v` + `{ENTER}`.
+  When `Invoke-EnsureAskb` had just launched ASKB, the window rect was still settling, so the click
+  missed and keyboard focus stayed on the Bloomberg command line that EnsureAskb had itself clicked
+  to type `ASKB<GO>`. The ASKB window genuinely drifts — observed 208,208 -> 286,286 in one session.
+- **Fix (applied):** new `Focus-Askb` helper re-reads the rect, raises the window, clicks, then
+  requires `GetForegroundWindow() == ASKB handle` before any keystroke; retries 3x and **throws
+  rather than typing blind**. A second foreground check sits immediately before the paste. Added
+  `GetForegroundWindow` to the P/Invoke block. Verified: the full NVDA question landed in ASKB.
+  Backup of the original: `askb.ps1.bak-20260727` (same directory).
+- **Unrelated trap for screenshots:** the guest runs at **2x DPI** (virtual screen 3200x1333) while
+  `Get-AskbWindow` reports *logical* coords, so `Shot` and `Scroll-Chat` both aim at the wrong
+  physical pixels — captures come out cropped to the desktop and wheel events miss the chat pane.
+  Multiply window coords by 2 when cropping a full-screen grab. NOT fixed in askb.ps1.

@@ -6,8 +6,8 @@ repo_name: OpusBloomberg
 github_repo: ArjunDivecha/Bloomberg-API-Skill
 session_id: dfdbe285-2cd7-40fc-8359-b6c21846717d
 source_file: dfdbe285-2cd7-40fc-8359-b6c21846717d.jsonl
-exported_at: 2026-07-27T02:25:38.174690+00:00
-export_base_commit_sha: d66c4a9ae0034bae93ba673a0647da9f13983e7d
+exported_at: 2026-07-27T08:23:43.645097+00:00
+export_base_commit_sha: 61d0c994c131e892e6be569765777c86e2e5a18e
 redacted: true
 ---
 
@@ -97,3 +97,131 @@ I just wrote that launcher; it uses the real interpreter (`pythoncore-3.14-64\py
 
 
 **Assistant:** Conclusive. Let me record the findings and write up the run.
+
+
+**Assistant:** **Bottom line: the pipeline half-holds. Prices are clean; the event calendar — which is the entire signal — is not on Bloomberg's API at all.**
+
+| # | Item | Verdict |
+|---|------|---------|
+| 1 | Announcement date | **FAIL** |
+| 2 | Event date from events feed | **FAIL** |
+| 3 | Daily total-return prices | **PASS** — 75 rows, zero nulls |
+| 4 | Voluntary 8-K filings | **FAIL** |
+| 5 | Matched peer (AMD, INTC) | **PASS** |
+
+## The blocker
+
+I searched Bloomberg's own API field dictionary (`//blp/apiflds`) for "investor day", "analyst meeting", "corporate event", "corporate access", "conference presentation date", "investor relations event". **Nothing relevant exists.** The only meeting fields are `LAST_CORP_MEETING_DT`/`TYP`, which on NVDA return `2026-06-24 / "Annual Shareholder"` — the AG
+
+
+**User:** cluade now logged in and bloomber up
+
+
+**Assistant:** Retrying the ASKB discovery now.
+
+
+**Assistant:** Bridge is up but the ASKB window isn't open right now (`No ASKB window found`). Firing the discovery — it should re-open it. This takes 1–4 minutes.
+
+
+**User:** [Request interrupted by user for tool use]
+
+
+**User:** open now
+
+
+**User:** [Request interrupted by user for tool use]
+
+
+**User:** type in the bloomberg window not askb
+
+
+**Assistant:** Stopped. I want to make sure I read that right before touching anything.
+
+
+**Assistant:** Let me look at how the bridge targets the window.
+
+
+**Assistant:** Found the likely bug. Let me confirm the P/Invoke surface.
+
+
+**Assistant:** Backing up before I touch it.
+
+
+**Assistant:** Now the three fixes. First, the missing `GetForegroundWindow`:
+
+
+**Assistant:** Now the focus-verification helper — the core fix:
+
+
+**Assistant:** Now wire it into `send`, and re-verify focus immediately before the paste:
+
+
+**Assistant:** Let me verify it parses and the focus guard actually works.
+
+
+**Assistant:** Parses clean. Now testing the real path — status, then the discovery.
+
+
+**Assistant:** ASKB window is open — and note its rect moved from (208,208) to (286,286) between checks, which is exactly the staleness that caused the misdirected typing. Running the discovery now:
+
+
+**Assistant:** Client timed out as the docs warn. Reading the recipe from the cache where `discover_recipe` writes it.
+
+
+**Assistant:** Cache is untouched (still the two June entries) — so the discovery didn't complete. Checking the server log for what my guard did.
+
+
+**Assistant:** The tool call is still processing server-side; my curl just timed out. Let me isolate the fix instead — drive `send` directly and screenshot the result.
+
+
+**Assistant:** Quoting mangled it. Writing the file directly to the mounted C: drive instead.
+
+
+**Assistant:** No throw, and it submitted. Let me confirm visually that the text landed in ASKB.
+
+
+**Assistant:** The fix works — the question landed in ASKB's input, not the Bloomberg command line. The screenshot itself is cropped though: `Shot` captures from a rect that also goes stale. Same root cause, so let me fix that too.
+
+
+**Assistant:** The `Shot` change didn't help — this is a DPI/coordinate issue, not staleness. Reverting that unverified edit and capturing the full screen instead.
+
+
+**User:** [Image: original 3200x1333, displayed at 2000x833. Multiply coordinates by 1.60 to map to original image.]
+
+
+**Assistant:** Now I have the evidence. Look at the Bloomberg window: **`SEAR i want to access bloomberg data programmatically, not`** — "No results found for your query." That's a prior ASKB question that got typed into the Bloomberg command line instead of ASKB. Exactly the bug you reported, and it was executed as a Terminal command.
+
+Let me raise ASKB and capture its answer.
+
+
+**Assistant:** DPI is 2× — the window's real origin is (574,574). Cropping correctly:
+
+
+**User:** [Image: original 2626x759, displayed at 2000x578. Multiply coordinates by 1.31 to map to original image.]
+
+
+**Assistant:** The question landed verbatim in ASKB. Now let me scroll through the answer.
+
+
+**User:** [Image: original 2626x759, displayed at 2000x578. Multiply coordinates by 1.31 to map to original image.]
+
+
+**Assistant:** Scroll didn't move — the wheel coordinates are logical, so at 2× DPI they land outside the window. The ASKB window is also taller than the screen. Let me maximize it and scroll at physical coordinates.
+
+
+**User:** [Image: original 3200x1333, displayed at 2000x833. Multiply coordinates by 1.60 to map to original image.]
+
+
+**Assistant:** **Major finding — and it contradicts my earlier conclusion.** ASKB says BQL has `company_events()`, returning `DATE`, `ANNOUNCED_DATETIME`, and `TYPE` (e.g. `INVESTOR_DAY`). That's exactly the two dates I said were unavailable. Let me test it over DAPI rather than trust beta advice.
+
+
+**Assistant:** **I was wrong.** `company_events(dates=range(...))` works and returns history back to 2014 — with `DATE`, `TYPE`, `ANNOUNCED_DATETIME`, `DESCRIPTION` columns. Let me pull the full NVDA table.
+
+
+**Assistant:** Item 2 is a **PASS** — NVDA Investor Day `2015-03-17`, exactly as expected. But `ANNOUNCED_DATETIME` is null for the 2015 events while populated for 2026 ones. That fill rate decides whether the strategy is testable at all, so let me measure it by year.
+
+
+**Assistant:** Data landed in parquet; only the xlsx export failed on timezone-aware datetimes. Let me fix that and analyze from the saved parquet — no need to re-pull.
+
+
+**Assistant:** That settles it. Let me correct the record — my earlier lesson entry was wrong.
