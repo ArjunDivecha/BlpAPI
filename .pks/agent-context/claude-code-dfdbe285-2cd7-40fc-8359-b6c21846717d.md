@@ -6,8 +6,8 @@ repo_name: OpusBloomberg
 github_repo: ArjunDivecha/Bloomberg-API-Skill
 session_id: dfdbe285-2cd7-40fc-8359-b6c21846717d
 source_file: dfdbe285-2cd7-40fc-8359-b6c21846717d.jsonl
-exported_at: 2026-07-27T15:22:49.999550+00:00
-export_base_commit_sha: 275e39f8d89a87995f42c5c3b4c985a3033f7d46
+exported_at: 2026-07-27T19:21:20.428960+00:00
+export_base_commit_sha: 55c16c6a2a1280a9946fba1227e4346954ca9172
 redacted: true
 ---
 
@@ -275,3 +275,99 @@ Let me check what data access you already have before recommending a paid route.
 
 
 **Assistant:** Let me record all of this and commit.
+
+
+**Assistant:** **Both free candidates tested and both fail. The bottleneck is real, and it's a vendor problem.**
+
+First, the paper's own source: **S&P Capital IQ Transcripts** (2,525 transcripts, 1,052 firms, 2011Q1–2022Q4). CIQ's events database carries the announced-date field. You have no CIQ, WRDS, Refinitiv or FactSet credentials on this machine — I checked.
+
+To test alternatives properly I built ground truth from Bloomberg: **S&P 500, 2023–2026, 21,819 events → 345 analyst/investor days, 237 with announcement dates.**
+
+## Bloomberg's announcement dates are also partly junk
+
+Worth knowing before relying on them: 12.7% have a lead of **exactly 0 days** (announcement stamped on the event date — no pre-event window, so no signal), and 5.5% are **negative** (FE's 2025-03-10 event "announced" 2025-04-04)
+
+
+**User:** does  Wall Street Horizon (TMX) have api access
+
+
+**Assistant:** Let me research that rather than answer from memory.
+
+
+**Assistant:** Important: you already have an **IBKR** account, and WSH is available through it. Let me check whether that route gives the announcement date and history.
+
+
+**Assistant:** Massive/TMX has `analyst_day` types back to 2018 — but **no announcement date field**. Let me check WSH's own API, since date revisions are their signature product.
+
+
+**Assistant:** Let me answer both — and test the Alpha Vantage question before you spend anything. You have a second AV key, so I can probe historical coverage.
+
+
+**Assistant:** Second key is exhausted too, so **I could not complete the historical depth test** — I'm not going to guess at the answer. Let me confirm AV's documented archive start.
+
+
+**Assistant:** **Yes, WSH has API access — three routes, and you already own the cheapest one.**
+
+| Route | Analyst days? | History | Announcement date? |
+|---|---|---|---|
+| **Enchilada API** (direct) | 28 event types | "forward-looking and historical" | Not documented |
+| **IBKR TWS API** — `reqWshMetaData`/`reqWshEventData` | **Yes** — explicitly "analyst/capital markets days and investor conferences" | Not documented | Not documented |
+| **Massive API** (TMX partner) | **Yes** — `analyst_day`, `capital_markets_day` | 2018-01-01+ | **No — scheduled date only** |
+
+The IBKR route needs the *Wall Street Horizon Enchilada Pro* research subscription enabled in Account Management, and they offer a free trial. Since you already have IBKR, that's the cheap way in.
+
+**The one unknown decides everything:** whet
+
+
+**User:** My recommendation: start the IBKR/WSH free trial and ask those three questions — it's free, it's the vendor built for exactly this problem, and it's the only candidate that plausibly has both announcement dates and long history. Want me to draft that email?
+
+
+**Assistant:** Drafting it now. I won't send anything — this is yours to review and send.
+
+
+**Assistant:** Drafted — **not sent.** Sending is outward-facing, so that's your call.
+
+**To:** ibkrapi@wallstreethorizon.com
+**Subject:** Analyst/Investor Day data — announcement dates, revision history, and history depth
+
+The email opens by noting you hold an IBKR account (so Enchilada Pro is the natural route), states plainly that the announcement date is the *primary* variable rather than a nice-to-have, then asks:
+
+1. **Announcement date** — do the analyst-day/investor-day/capital-markets-day classes carry the first-announced date, as their buyback and secondary-offering records do?
+2. **Revision history** — is there a DateBreaks equivalent for these classes, capturing first-published / confirmed / moved?
+3. **History depth and point-in-time integrity** — how far back, and is the historical file gen
+
+
+**User:** OK ive signed up for the free trial -
+
+
+**Assistant:** Let me see how to actually reach it. First, what's available locally.
+
+
+**Assistant:** IB Gateway is live on **4002** (paper port), and TWS is installed. I need an IB API client — I'll put it in a project-local venv rather than touch the shared Bloomberg env.
+
+
+**Assistant:** `News feed is not allowed` on the paper account (DUR170932) — WSH is entitlement-gated. Let me find the live connection and retry.
+
+
+**Assistant:** WSH is live on the full account and data is flowing — and I can see an `announce_date` field. Now the deciding question: is there an analyst-day event type? Let me read the metadata catalogue.
+
+
+**Assistant:** 24 types — and there's **no dedicated Analyst Day or Capital Markets Day class**. The closest is "Investors Conference". Let me get its code and field structure.
+
+
+**Assistant:** **Found it.** `wshe_ic` (Investors Conference) has exactly the fields this study needs — including **`presenter_announce_date`**, plus `organizer` and `ic_type` to separate company-hosted investor days from broker-run conferences. Let me test depth and coverage.
+
+
+**Assistant:** Data's in the parquet — only the xlsx export failed. Installing openpyxl and analyzing.
+
+
+**Assistant:** `presenter_announce_date` came back empty — but those fields are likely nested under `presenters_info`. Let me look at the actual record structure.
+
+
+**Assistant:** My parser used the metadata's column labels, but the payload uses different keys — `announce_date`, `wshe_ic_type`, `organizer`. Re-parsing from the raw JSON.
+
+
+**Assistant:** **This solves it.** Let me look at the Analyst Day records specifically.
+
+
+**Assistant:** Clean win — and note **AMD's Analyst Day 2025-11-11 announced 2025-08-11, exactly matching Bloomberg's independent record**. Let me pin down the history floor, since Bloomberg says NVDA held Investor Days in 2013–2017.

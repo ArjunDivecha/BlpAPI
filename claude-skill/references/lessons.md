@@ -664,3 +664,30 @@ company_events() across the **S&P 500, 2023-2026: 21,819 events, 345 analyst/inv
   spot checks, unusable for a universe scan without a premium plan.
 - FMP `v3/press-releases/{sym}` is now a **legacy endpoint** (dead for keys created after
   2025-08-31) and `stable/news/press-releases` is not in our plan.
+
+## 2026-07-27 — Wall Street Horizon via IBKR: the analyst-day announcement source (AnalystDays)
+Not Bloomberg, but recorded here because it is the complement to `company_events()` and the two
+cross-validate. WSH corporate events reached through the **Interactive Brokers TWS API**
+(`reqWshMetaData` / `reqWshEventData`) on an Enchilada Pro trial.
+- **Live account only.** The paper-trading account returns `Error 10276: News feed is not
+  allowed` and every request comes back EMPTY with no other clue. Working setup: TWS on port
+  **7497**, `ib_async` 2.1.0. (Gateway paper 4002 = blocked.)
+- **There is NO dedicated "Analyst Day" event type**, despite marketing copy claiming
+  "analyst/capital markets days". The feed has 24 types; analyst days are a SUBTYPE of
+  `wshe_ic` ("Investors Conference"), identified by `wshe_ic_type == "Analyst Day"`.
+- **The payload field names differ from the metadata column labels — trust the payload.**
+  Metadata advertises `presenter_announce_date`, `ic_type`, `event_status`; the actual JSON
+  uses **`announce_date`, `wshe_ic_type`, `wshe_event_status`**. Parsing by the metadata names
+  silently yields an all-None column (looks like an empty field; it isn't).
+- **`announce_date` fill is 463/466 = 99.4%** across a 6-name sample 2018-2026 — compare
+  Bloomberg's `ANNOUNCED_DATETIME` at 0% before 2023. Median lead 38 days, IQR 13-78, max 285,
+  82% with lead >=7d. `organizer == "NONE"` marks a company-hosted event (broker-run
+  conferences carry the bank's name) — the distinction the A/I-day literature requires.
+- **History floor is 2018.** Requesting 2010-2019 year by year for NVDA/INTC/WMT returned
+  **zero events of any type before 2018**; investor-conference records effectively start 2019.
+  Bloomberg has NVDA Investor Days for 2013-2017 that WSH simply does not carry. So WSH = deep
+  fields / shallow history; Bloomberg `company_events()` = shallow fields / history to 2012.
+- **Cross-validation:** WSH and Bloomberg independently agree on AMD Analyst Day 2025-11-11
+  announced 2025-08-11. Two unrelated vendors matching is decent evidence both are real.
+- Requests are per-conId and sequential, so a universe-scale pull is thousands of round trips —
+  check IBKR pacing limits before attempting an S&P 500 x 8-year extract.
