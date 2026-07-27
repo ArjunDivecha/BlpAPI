@@ -634,3 +634,33 @@ command**.
   `Get-AskbWindow` reports *logical* coords, so `Shot` and `Scroll-Chat` both aim at the wrong
   physical pixels — captures come out cropped to the desktop and wheel events miss the chat pane.
   Multiply window coords by 2 when cropping a full-screen grab. NOT fixed in askb.ps1.
+
+## 2026-07-27 — Bloomberg ANNOUNCED_DATETIME quality, and why EDGAR can't replace it (AnalystDays)
+Follow-up to the company_events() correction above. Ground truth built from BQL
+company_events() across the **S&P 500, 2023-2026: 21,819 events, 345 analyst/investor days,
+237 with an announcement date** (`AnalystDays/scripts/build_ground_truth.py`).
+- **ANNOUNCED_DATETIME is not just sparse, it is partly junk where present.** Of 237 labelled
+  A/I days: 12.7% have a lead of exactly **0 days** (announcement stamped on the event date —
+  no pre-event window, useless as a signal) and 5.5% are **negative** (announcement dated
+  AFTER the event; e.g. FE 2025-03-10 event "announced" 2025-04-04). Only **77.2% have a
+  usable lead >=7 days.** Quality improves sharply by year: usable share is 15% (2023),
+  44% (2024), 85% (2025), 78% (2026). Always filter `LEAD_DAYS >= 7` before using these.
+- Median usable lead is 26 days (mean 42, max 297) — consistent with the "long and variable
+  lead time" the A/I-day literature describes.
+- **SEC EDGAR full-text search is NOT a substitute for announcement dates.** Tested against the
+  183 usable labels: **53% recall, only 19% of hits within +/-3 days, and 68% of hits LATER than
+  the true announcement (median +19 days).** Cause: firms announce A/I days by press release,
+  not by SEC filing. Walmart held Investor Days in 2025 yet has ZERO filings containing
+  "investor day" in 2024-2026 (same CIK returns 101 hits for "dividend", so the query works;
+  106 distinct companies did 8-K the phrase in Feb 2025, so the phrase index works). EDGAR hits
+  are typically the event-day 8-K furnishing the slide deck. Endpoint used:
+  `https://efts.sec.gov/LATEST/search-index?q=...&ciks=<10-digit>&startdt=&enddt=` (needs a
+  declared User-Agent; covers 2001+).
+- **Alpha Vantage NEWS_SENTIMENT returns news back to at least 2015**, deeper than its
+  documented 2022 start — `time_from`/`time_to` really are honoured (verified: WMT Feb-2015
+  returned 11 articles all dated 2015-02). Precision on A/I-day announcements is good (52%
+  recall on n=23, matches same-day or +1). But the **free tier is 25 requests/DAY** (not per
+  minute), and 2015 coverage is ~11 articles/month vs ~50 per 3-day window today. Fine for
+  spot checks, unusable for a universe scan without a premium plan.
+- FMP `v3/press-releases/{sym}` is now a **legacy endpoint** (dead for keys created after
+  2025-08-31) and `stable/news/press-releases` is not in our plan.

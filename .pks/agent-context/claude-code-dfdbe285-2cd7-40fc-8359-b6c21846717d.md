@@ -6,8 +6,8 @@ repo_name: OpusBloomberg
 github_repo: ArjunDivecha/Bloomberg-API-Skill
 session_id: dfdbe285-2cd7-40fc-8359-b6c21846717d
 source_file: dfdbe285-2cd7-40fc-8359-b6c21846717d.jsonl
-exported_at: 2026-07-27T08:23:43.645097+00:00
-export_base_commit_sha: 61d0c994c131e892e6be569765777c86e2e5a18e
+exported_at: 2026-07-27T15:22:49.999550+00:00
+export_base_commit_sha: 275e39f8d89a87995f42c5c3b4c985a3033f7d46
 redacted: true
 ---
 
@@ -225,3 +225,53 @@ Let me raise ASKB and capture its answer.
 
 
 **Assistant:** That settles it. Let me correct the record — my earlier lesson entry was wrong.
+
+
+**Assistant:** **Two things changed, and one of them means I was wrong yesterday.**
+
+## The ASKB bug — found, fixed, verified
+
+I caught it on screen: the Bloomberg command line held `SEAR i want to access bloomberg data programmatically, not` → "No results found for your query." A previous ASKB question had been typed into the Terminal and **executed as a command**.
+
+Cause: `send` called `Click-Rel` — which only moves the cursor and clicks, never raising the window or checking the result — then immediately did `SendKeys ^v` + `{ENTER}`. When `Invoke-EnsureAskb` had just launched ASKB, the window rect was still settling, so the click missed and focus stayed on the Bloomberg command line that EnsureAskb had itself just clicked. The window genuinely drifts: I watched it move from (208,208) to (286,286) with
+
+
+**User:** The announcement and event
+Are critical to this strategy - let’s look for other sources
+
+
+**Assistant:** The paper must state its own source. Let me check its data section before we go hunting.
+
+
+**Assistant:** The paper uses **Capital IQ Transcripts** (S&P Global) — 2,525 transcripts, 1,052 firms, 2011–2022. CIQ's events database carries an announced-date field, which is almost certainly their t0.
+
+The free candidate is SEC EDGAR. Before recommending it, let me test whether it actually finds announcements — I can validate against Bloomberg's 2024+ announcement dates as ground truth. First, let me build a bigger ground-truth set.
+
+
+**Assistant:** Ground truth built: 345 A/I days, 237 labelled. But look at the lead times — many are exactly **0 days**, and the minimum is **−25**. Let me quantify, because a zero lead means there's no pre-event window at all.
+
+
+**Assistant:** Actually the quality is better than that first glance: **77% have a lead ≥7 days**, and it improves sharply by year (2025: 88% usable). Now let me test EDGAR against these labels.
+
+
+**Assistant:** EDGAR FTS and the CIK map both work. Building the recall test against the 183 usable labels.
+
+
+**Assistant:** 53% recall, and only 19% within ±3 days. Before I call EDGAR dead, let me verify my query syntax isn't understating it — EDGAR FTS may not support `OR`.
+
+
+**Assistant:** Query mechanics are sound — the `ciks` filter works (WMT returns 101 hits for "dividend"), and 106 different companies did 8-K "investor day" that month. Walmart simply never files it. EDGAR's verdict stands.
+
+Let me check what data access you already have before recommending a paid route.
+
+
+**Assistant:** No WRDS/Capital IQ/Refinitiv — but you have an **FMP** key, and FMP carries company press releases, which is the actual channel companies use to announce investor days. Let me test it on a known case.
+
+
+**Assistant:** FMP press releases are behind a paywall on your plan. Let me check the news APIs' archive depth, since that's what determines whether any of them can reach back to 2011.
+
+
+**Assistant:** Alpha Vantage does return 2015 news — deeper than documented. Let me test whether it actually catches investor-day announcements, against the same labels.
+
+
+**Assistant:** Let me record all of this and commit.
