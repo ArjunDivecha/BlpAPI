@@ -61,3 +61,27 @@ Operating consequences:
   universe) even when the larger pull looks affordable — 0.27% of cap beats 1%.
 - Prefer securities already touched this month; they are free against the monthly counter.
 - Defer optional pulls to after the 1st-of-month reset rather than spending headroom.
+
+## 2026-07-27 — A REAL BREACH HAPPENED. The monthly counter is shared terminal-wide.
+One of Arjun's repos lost Bloomberg access on 2026-07-27. That same day the WSH project
+consumed **88,580 of the terminal's 89,532 logged hits (99%)** and — the decisive number —
+touched **5,120 NEW unique securities** in one afternoon, against a documented planning range
+of 4,000-7,000 new IDs per month FOR THE WHOLE TERMINAL. July's cross-project total reached
+~9,500.
+
+**The mistake to never repeat:** checking only the daily cap (17.5% that day — comfortable)
+and treating the monthly unique-ID cost as sunk because the IDs "were already spent". The
+monthly pool is **shared by every repo**, so one project's universe build silently consumes
+the headroom every other project needs until the 1st of the month.
+
+Operating rules that follow:
+- Before ANY pull touching securities not already used this month, state the NEW-ID count and
+  get explicit sign-off. The daily-cap percentage is not the number that matters.
+- **No exploratory Bloomberg calls.** A query run to test a hypothesis about API behaviour
+  (rather than to obtain needed data) is never justified.
+- Restrict pulls to the securities actually needed — 1,360 traded names beat 5,120 universe
+  names for identical results.
+- Schedule large new-ID work immediately AFTER the 1st-of-month reset.
+- Cross-project visibility: quota ledgers live in several repos
+  (`WSH/ledgers/`, `Economic Surprise Lab/ledgers/`, `Global Data Mart/logs/`,
+  `ASADO/Data/work/loop/`). Check them ALL before a big pull, not just the current project's.
