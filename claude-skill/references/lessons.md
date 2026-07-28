@@ -725,3 +725,8 @@ For mapping a Bloomberg universe onto IBKR conIds (needed for WSH event pulls):
   ENTIRE 2018-2026 history (`totalLimit>=1000`; NVDA returns 565 records and saturates). No
   pacing violations over rapid sequential calls. A 5,120-name universe pull runs at ~4-5
   securities/sec including contract qualification — roughly 20 minutes end to end.
+
+## 2026-07-28 — Project rename: AnalystDays -> WSH
+The analyst/investor-day strategy project referenced in the 2026-07-26/27 entries above now
+lives at `/Users/arjundivecha/Dropbox/AAA Backup/A Working/WSH/` (was `.../A Working/AnalystDays/`).
+All scripts, data, the `.venv-ib` env and the `com.arjun.wsh-snapshot` launchd job moved with it.
