@@ -46,3 +46,18 @@ Reference: `13F/scripts/quota_log.py`.
 - An `#N/A Limit` (monthly unique-securities) breach can disable data export for ALL users
   on the terminal for the remainder of the calendar month — another reason quota errors are
   STOP-not-retry.
+
+## 2026-07-27 — Arjun's direct correction: a breach is NOT a throttle
+> "It doesn't throttle — it cuts me off and I have to call them and beg for mercy."
+
+Breaching the **daily** hits cap is not a soft, self-resetting degradation. Access is cut and
+restoring it requires a phone call to Bloomberg. Do not describe the daily cap as the "safe"
+one in contrast to the monthly unique-securities cap — both are hard, human-recoverable
+failures on a terminal that all the quant work depends on.
+
+Operating consequences:
+- Quote estimated hits AND % of cap before running any pull; get sign-off on anything large.
+- Pull only the securities actually needed (e.g. the ~1,360 traded names, not the full 5,120
+  universe) even when the larger pull looks affordable — 0.27% of cap beats 1%.
+- Prefer securities already touched this month; they are free against the monthly counter.
+- Defer optional pulls to after the 1st-of-month reset rather than spending headroom.

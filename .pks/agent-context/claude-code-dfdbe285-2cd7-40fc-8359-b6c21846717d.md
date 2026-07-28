@@ -6,8 +6,8 @@ repo_name: OpusBloomberg
 github_repo: ArjunDivecha/Bloomberg-API-Skill
 session_id: dfdbe285-2cd7-40fc-8359-b6c21846717d
 source_file: dfdbe285-2cd7-40fc-8359-b6c21846717d.jsonl
-exported_at: 2026-07-27T19:32:49.909563+00:00
-export_base_commit_sha: 3481e49604cd3e4867fef4936a2bed92dd28e66b
+exported_at: 2026-07-28T01:01:47.583444+00:00
+export_base_commit_sha: bc6b890f905181b350587205cdec799af676a995
 redacted: true
 ---
 
@@ -422,3 +422,58 @@ Lead times are realistic — median **38 days**, IQR 13–78, max 285, with **82
 
 
 **Assistant:** The pull is running in the background. While it works, let me record the setup findings.
+
+
+**Assistant:** The pull is running well — 300 securities in, 24,162 events already, ~28 min to go. It's fully resumable and writing incrementally, so it's safe to leave.
+
+**Where things stand:**
+
+**Universe (done).** Point-in-time Russell 3000 membership works in BQL — including delisted names, which come back as Bloomberg inactive IDs. The union of 9 annual snapshots gives **5,120 unique securities vs 2,998 current**, so a current-members list would have dropped **41% of the names that were ever in the index**. That's the survivorship bias, quantified and avoided.
+
+**Two fixes worth knowing.** IBKR's ISIN lookup fails with `exchange='SMART'` but works with the exchange omitted entirely — that one change took resolution from near-zero to **100% for current names and 72% for delisted** (~88% overall). And
+
+
+**User:** <task-notification>
+<task-id>b9kgyndmc</task-id>
+<tool-use-id>toolu_015wYZTLyAv682VGLfQh4yiG</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-arjundivecha-Dropbox-AAA-Backup-A-Working-OpusBloomberg/eff51643-eab3-4210-9226-480d0a862073/tasks/b9kgyndmc.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for WSH pull to finish" completed (exit code 0)</summary>
+</task-notification>
+
+
+**Assistant:** **773,201 events pulled in 47 minutes — including 3,340 analyst days.** Let me characterize the panel properly.
+
+
+**Assistant:** **50.3% of firms host more than one analyst day** — the paper reports "nearly 50% (672 of 1,052)". Our independent dataset reproduces that almost exactly. Let me build the analysis-ready panel.
+
+
+**Assistant:** **Data secured. 773,201 events in 47 minutes — and the study panel is bigger than the paper's.**
+
+## The panel: 2,626 analyst days, 1,424 firms
+
+Filters applied: actually held, company-hosted (`organizer == "NONE"`), and a usable pre-event window (lead ≥7 days).
+
+| Year | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|---|---|---|---|
+| Events | 112 | 324 | 210 | 322 | 400 | 375 | 323 | 357 | 203 |
+| Firms | 111 | 311 | 201 | 306 | 387 | 363 | 311 | 335 | 192 |
+
+Mean lead 39.9 days, median 27. **424 events come from firms that have since left the index** — precisely the observations a current-members universe would have silently lost.
+
+The paper works with **935 A/I days from 1,052 firms**. We have **2,626 from 1,424 firms** — 2.8× the sample, over
+
+
+**User:** lets get started - does this requite fresh bloomberg pulls or do we have the data in Global Data Mart
+
+
+**Assistant:** Let me find Global Data Mart and see what's in it before pulling anything.
+
+
+**Assistant:** Useful — GDM's equities data is *declared but not migrated*; the actual panel lives under Visual Pattern Genre, and it's flagged survivorship-incomplete. Let me measure the overlap with our panel directly, since that decides what to pull.
+
+
+**Assistant:** Two things surfaced. GDM covers only 29% of our firms — and note **Walmart appears twice** in our panel (`WMT UW` and `WMT UN`). Let me check for duplicate listings before anything else.
+
+
+_Transcript truncated for commit-sized artifact._
