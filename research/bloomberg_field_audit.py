@@ -123,6 +123,16 @@ import quota_guard  # noqa: E402
 from bbg import detect_vm_ip  # noqa: E402
 
 SERVICE = "//blp/apiflds"
+
+# quota_guard._normalize_service only knows the two services that can actually
+# breach a quota ("bql", "refdata") and raises ValueError on anything else, so
+# //blp/apiflds cannot be passed through under its own name. It is mapped to
+# "refdata" because it is a non-BQL request/response service: that blocks this
+# script under a terminal-wide OR refdata stop (conservative), while allowing it
+# under a BQL-compute-only stop — which is exactly the policy quota_guard itself
+# declares (`refdata_allowed: true` under a bql-scoped stop). Arjun's call,
+# 2026-08-08. Do NOT widen this to bypass a terminal-wide stop.
+GUARD_SERVICE = "refdata"
 DISCOVERY_DIR = "/Users/arjundivecha/Dropbox/AAA Backup/A Working/OpusBloomberg/outputs/discovery"
 DEFAULT_BASELINE = (
     "/Users/arjundivecha/.claude/skills/bloomberg-skill/references/external/"
@@ -177,7 +187,7 @@ def open_session(host):
 
 def send_guarded(session, request, operation):
     """Every sendRequest goes through the quota hard stop. Fail closed."""
-    quota_guard.assert_bloomberg_calls_allowed(SERVICE)
+    quota_guard.assert_bloomberg_calls_allowed(GUARD_SERVICE)
     log(f"  -> sendRequest {operation}")
     session.sendRequest(request)
 
@@ -212,8 +222,8 @@ def check_quota_error(msg, operation):
             source="bloomberg_field_audit.py",
             operation=operation,
             payload=text,
-            service=SERVICE,
-            context={"note": "apiflds metadata request returned a quota marker"},
+            service=GUARD_SERVICE,
+            context={"note": f"{SERVICE} metadata request returned a quota marker"},
         )
         raise quota_guard.BloombergHardStop(
             f"QUOTA ERROR on {operation} — hard stop recorded. STOP, do not retry.\n{text[:600]}"
@@ -259,12 +269,25 @@ def parse_field_data(msg):
         fi = fd.getElement("fieldInfo")
 
         def s(name):
-            return fi.getElementAsString(name) if fi.hasElement(name) else ""
+            """Read a fieldInfo element as a string.
 
-        overrides = ""
-        if fi.hasElement("overrides"):
-            ov = fi.getElement("overrides")
-            overrides = ";".join(ov.getValueAsString(j) for j in range(ov.numValues()))
+            LESSON (2026-08-08): in FieldInfoRequest responses `categoryName` is
+            an ARRAY element that is frequently EMPTY — hasElement() is True but
+            numValues() is 0, and getElementAsString() then raises
+            IndexOutOfRangeException. This killed all 161 chunks of the first
+            audit run. Treat every element as possibly-array, possibly-empty.
+            """
+            if not fi.hasElement(name):
+                return ""
+            el = fi.getElement(name)
+            try:
+                if el.isArray():
+                    return ";".join(el.getValueAsString(j) for j in range(el.numValues()))
+                return el.getValueAsString()
+            except Exception:
+                return ""
+
+        overrides = s("overrides")
         yield {
             "field_id": fid,
             "mnemonic": s("mnemonic"),
@@ -389,6 +412,9 @@ def stage_c_field_info(session, run_dir, progress, missing_ids):
                     n_new += 1
             done.add(idx)
             progress["info_chunks_done"] = sorted(done)
+            # a successful retry must clear the stale failure, or the run keeps
+            # reporting "ok_with_errors" forever (hit on the 2026-08-08 resume)
+            progress.get("info_errors", {}).pop(str(idx), None)
             atomic_parquet(pd.DataFrame(rows), out_path)
             atomic_json(os.path.join(run_dir, "progress.json"), progress)
             log(f"[stage C] chunk {idx + 1}/{len(chunks)}: +{n_new} records "
@@ -473,7 +499,7 @@ def main():
         return 0
 
     try:
-        quota_guard.assert_bloomberg_calls_allowed(SERVICE)
+        quota_guard.assert_bloomberg_calls_allowed(GUARD_SERVICE)
     except quota_guard.BloombergHardStop as e:
         log(f"FATAL: hard stop active — {e}")
         return 3
