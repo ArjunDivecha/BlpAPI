@@ -114,28 +114,64 @@ def _infer_caller() -> str:
     return "unknown"
 
 
+def _as_element(request: Any):
+    """blpapi.Request exposes its contents ONLY via asElement().
+
+    Request has no hasElement/getElement of its own -- calling those raises
+    AttributeError. The first version of this module assumed otherwise and
+    was validated against a hand-written mock that shared the assumption, so
+    the mock passed while the real thing silently logged zero securities on
+    every request. Always reach the payload through asElement().
+    """
+    try:
+        return request.asElement()
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _extract_securities(request: Any) -> list[str]:
     """Real ticker strings from the wire request, not a script's summary."""
     out: list[str] = []
+    el = _as_element(request)
+    if el is None:
+        return out
     try:
-        if request.hasElement("securities"):
-            arr = request.getElement("securities")
+        if el.hasElement("securities"):
+            arr = el.getElement("securities")
             for i in range(arr.numValues()):
                 out.append(str(arr.getValueAsString(i)))
-        elif request.hasElement("security"):
-            out.append(str(request.getElementAsString("security")))
+        elif el.hasElement("security"):
+            out.append(str(el.getElementAsString("security")))
     except Exception:  # noqa: BLE001
         pass
     return out
 
 
 def _extract_field_count(request: Any) -> int:
+    el = _as_element(request)
+    if el is None:
+        return 1
     try:
-        if request.hasElement("fields"):
-            return int(request.getElement("fields").numValues())
+        if el.hasElement("fields"):
+            return int(el.getElement("fields").numValues())
     except Exception:  # noqa: BLE001
         pass
     return 1
+
+
+def _extract_request_type(request: Any) -> str:
+    """Request type from the element name (e.g. 'ReferenceDataRequest').
+
+    blpapi.Request has no messageType() -- that lives on Message, not
+    Request. asElement().name() is the correct source.
+    """
+    el = _as_element(request)
+    if el is None:
+        return "unknown"
+    try:
+        return str(el.name())
+    except Exception:  # noqa: BLE001
+        return "unknown"
 
 
 def log_request(request: Any) -> None:
@@ -149,10 +185,7 @@ def log_request(request: Any) -> None:
         LOG_DIR.mkdir(parents=True, exist_ok=True)
         securities = _extract_securities(request)
         n_fields = _extract_field_count(request)
-        try:
-            req_type = str(request.messageType())
-        except Exception:  # noqa: BLE001
-            req_type = "unknown"
+        req_type = _extract_request_type(request)
 
         row = {
             "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
