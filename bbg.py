@@ -58,6 +58,15 @@ from quota_guard import (
     record_quota_breach,
 )
 
+try:
+    from master_ledger import log_request as _master_log_request
+except Exception:  # noqa: BLE001
+    # The gate must degrade to a no-op rather than break Bloomberg access if
+    # master_ledger is missing or unimportable. Visibility is important;
+    # keeping the terminal usable is more important.
+    def _master_log_request(_request) -> None:  # type: ignore[misc]
+        return None
+
 
 # =============================================================================
 # CONFIGURATION
@@ -362,8 +371,17 @@ class BBG:
                 return
 
     def _send_request(self, request) -> None:
-        """Check the refdata circuit breaker immediately before sending."""
+        """Check the refdata circuit breaker immediately before sending.
+
+        Also records the request in the MASTER LEDGER (master_ledger.py) --
+        the single gate that sees every Bloomberg request from every project,
+        reading the actual wire request rather than trusting a calling
+        script's self-report. See master_ledger.py's header for why that
+        distinction matters. Logging can never block a call: log_request
+        swallows all its own errors.
+        """
         _assert_calls_allowed()
+        _master_log_request(request)
         self.session.sendRequest(request)
 
     # =========================================================================

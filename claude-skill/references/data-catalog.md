@@ -10,7 +10,7 @@ doubt verify via the field search service (see below) — entitlements vary.
 |---|---|---|
 | `//blp/refdata` | The workhorse: reference, historical, intraday, screening | `ReferenceDataRequest`, `HistoricalDataRequest`, `IntradayBarRequest`, `IntradayTickRequest`, `BeqsRequest` |
 | `//blp/bqlsvc` | BQL queries (screening, holdings, point-in-time) — **needs EXCEL unlock**, see bql.md | `sendQuery` |
-| `//blp/apiflds` | Field discovery (FLDS<GO> equivalent), 24,000+ fields | `FieldSearchRequest`, `FieldInfoRequest`, `FieldListRequest`, `CategorizedFieldSearchRequest` |
+| `//blp/apiflds` | Field discovery (FLDS<GO> equivalent), **73,159 fields measured 2026-08-08** (not "24,000+" — see fields.md) | `FieldSearchRequest`, `FieldInfoRequest`, `FieldListRequest`, `CategorizedFieldSearchRequest` |
 | `//blp/instruments` | Security/ticker discovery (SECF<GO> equivalent) | `instrumentListRequest`, `curveListRequest`, `govtListRequest` |
 | `//blp/mktdata` | Real-time/delayed streaming subscriptions (per-sub `interval=N` → server-side N-second conflation) | subscription topics |
 | `//blp/tasvc` | Technical-analysis studies (DMI, MACD…) | `studyRequest` |

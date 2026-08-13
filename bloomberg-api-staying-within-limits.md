@@ -24,6 +24,8 @@ Two behavioral facts that matter more than the numbers:
 1. **Limits are per-terminal, not per-account.** Logging in from a different machine does not reset them.
 2. **Repeat queries on a security already used this month are free** against the monthly unique-ID counter. The *first* pull of a new ticker is the expensive one. This is the single most important fact for pipeline design.
 
+For Arjun's Terminal, the confirmed daily reset is **midnight Pacific**, not Eastern.
+
 ### Diagnostic error reference
 
 | Code | Meaning | What to do |
@@ -38,6 +40,39 @@ Two behavioral facts that matter more than the numbers:
 | `#N/A Requesting Data` | Transient async-loading state | Wait; not an error unless the session drops |
 
 **The cardinal rule on errors: a quota error means STOP, not RETRY.** Retries deepen the breach and may trigger preemptive throttling on your terminal.
+
+### Service-aware automatic hard stop
+
+OpusBloomberg enforces that rule with `quota_guard.py`. A recognized marker saves the exact
+response and request context under `outputs/quota_incidents/`, creates the atomic sentinel
+`outputs/BLOOMBERG_HARD_STOP.json`, sends a macOS notification, and blocks the affected
+service before it can send another request. Daily/monthly/realtime markers are terminal-wide;
+a BQL compute-capacity marker blocks BQL while guarded `//blp/refdata` calls remain available.
+Raw BLPAPI/BQL code
+must participate explicitly:
+
+```python
+from quota_guard import (
+    assert_bloomberg_calls_allowed, is_quota_error, record_quota_breach,
+)
+
+assert_bloomberg_calls_allowed("refdata")  # use "bql" for //blp/bqlsvc
+session.sendRequest(request)
+# For each raw response payload:
+if is_quota_error(payload):
+    record_quota_breach(
+        source=__file__, operation="describe the request", payload=payload,
+        context={"query_sha256": query_sha256}, service="refdata",
+    )
+    raise RuntimeError("Bloomberg quota hard stop; never retry")
+```
+
+`python quota_guard.py status` is local-only and safe while stopped. Clear only after the
+applicable reset or Bloomberg support confirmation, using `quota_guard.py clear --confirm
+CLEAR --reason '...'`; the clearance record is archived rather than deleted.
+
+Numeric quota codes are recognized only in structured error-code fields. Do not scan arbitrary
+field values for `-3001`: a valid cash-flow observation can equal `-3001.000000`.
 
 ---
 

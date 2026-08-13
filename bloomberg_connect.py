@@ -51,6 +51,13 @@ import os
 import time
 from datetime import datetime
 
+from quota_guard import (
+    BloombergHardStop,
+    assert_bloomberg_calls_allowed,
+    is_quota_error,
+    record_quota_breach,
+)
+
 # =============================================================================
 # CONFIGURATION
 # =============================================================================
@@ -461,6 +468,7 @@ def test_bloomberg_data(vm_ip, log_file=None):
     Returns:
         bool: True if data was successfully retrieved.
     """
+    assert_bloomberg_calls_allowed("refdata")
     log("", log_file)
     log("=" * 60, log_file)
     log("STEP 7: Testing Bloomberg data pull...", log_file)
@@ -501,6 +509,7 @@ def test_bloomberg_data(vm_ip, log_file=None):
     req.getElement("securities").appendValue("AAPL US Equity")
     req.getElement("fields").appendValue("PX_LAST")
     req.getElement("fields").appendValue("NAME")
+    assert_bloomberg_calls_allowed("refdata")
     session.sendRequest(req)
 
     success = False
@@ -516,6 +525,18 @@ def test_bloomberg_data(vm_ip, log_file=None):
                 continue
             if ev.eventType() in (blpapi.Event.RESPONSE, blpapi.Event.PARTIAL_RESPONSE):
                 for msg in ev:
+                    raw_message = msg.toPy()
+                    if is_quota_error(raw_message):
+                        incident = record_quota_breach(
+                            source="OpusBloomberg/bloomberg_connect.py",
+                            operation="connection health-check response",
+                            payload=raw_message,
+                            context={"security": "AAPL US Equity", "fields": ["PX_LAST", "NAME"]},
+                            service="refdata",
+                        )
+                        raise BloombergHardStop(
+                            f"Bloomberg health check returned a quota marker; incident={incident}"
+                        )
                     if msg.hasElement("securityData"):
                         sd = msg.getElement("securityData")
                         for i in range(sd.numValues()):
@@ -550,6 +571,7 @@ def connect(verbose=True):
     Returns:
         str or None: VM IP address if connection succeeded, None otherwise.
     """
+    assert_bloomberg_calls_allowed("refdata")
     log_file = setup_logging() if verbose else None
 
     if verbose:

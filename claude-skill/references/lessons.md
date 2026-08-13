@@ -730,3 +730,166 @@ For mapping a Bloomberg universe onto IBKR conIds (needed for WSH event pulls):
 The analyst/investor-day strategy project referenced in the 2026-07-26/27 entries above now
 lives at `/Users/arjundivecha/Dropbox/AAA Backup/A Working/WSH/` (was `.../A Working/AnalystDays/`).
 All scripts, data, the `.venv-ib` env and the `com.arjun.wsh-snapshot` launchd job moved with it.
+
+## 2026-08-06 — BQL PIT cash-flow fundamentals require actual-only + LR + explicit as-of (LifeCycle)
+Live AAPL tests against `//blp/bqlsvc` corrected several plausible-looking ASKB suggestions.
+- **As-of alone is not actual-only.** Before AAPL's FY2022 release,
+  `cf_cash_from_oper(fpt=a,fpr=2022,as_of_date=2022-10-26)` returned a Bloomberg estimate.
+  Add `fa_act_est_data=a`; then the pre-release result is null and the post-release result is
+  the reported value. The defensible PIT combination is `fa_act_est_data=a, fs=lr,
+  as_of_date=<date>`.
+- For an as-of **range**, BQL emits observations on revision/event dates and nulls afterward.
+  Add `fill=prev` to construct a carried-forward daily/monthly PIT panel.
+- Fundamental items belong directly in `get(...)`; `.value` is invalid here. BQL returns
+  `REVISION_DATE`, `PERIOD_END_DATE`, `AS_OF_DATE`, and `CURRENCY` as secondary columns.
+- In `let(...)`, terminate the final assignment with `;`. `fpr=2022` worked for annual data;
+  `fpr='2022FY'` did not. The full `as_of_date=` parameter worked; the `aod=` alias did not.
+  `fs=lr`/`fa_filing_status=lr` worked; `fa_filing_status=OR` did not.
+- `fpt=q` is discrete: AAPL 2025Q3 CFO was 27.867B, exactly 2025Q3 YTD 81.754B minus
+  2025Q2 YTD 53.887B at the same explicit as-of date. Current/revised Q2 YTD was 55.741B,
+  demonstrating why YTD subtraction without an as-of anchor is unsafe.
+- `get(cf_cash_from_oper(...), cf_cash_from_inv_act(...), cf_cash_from_fnc_act(...))` with
+  `fpo=range(-10,0), fpt=a, fa_act_est_data=a, fs=lr` returned 2015-2025 first-filed annual
+  values and revision dates efficiently in one query. Validate restatement/sign-reversal and
+  delisted cases before treating this as a complete vintage audit trail.
+- `announce_dt(dates=2022-10-27)` returned null through this BQL route, so it was not validated;
+  first-filed `REVISION_DATE` remains the tested Bloomberg-availability timestamp.
+
+### 20-company adversarial cohort result
+A follow-up live run covered 17 active large companies plus acquired/delisted TWTR, ATVI and
+CERN, with 11 annual periods per field/status where available.
+- All 20 identifiers resolved, including all three inactive names, and all **120/120**
+  field-level tests were null one day before the LR revision date and equal to the LR reported
+  value one day after it when using `fa_act_est_data=a, fs=lr, as_of_date=...`.
+- LR versus MR produced **93 numeric changes across 654 field-periods**, but only **3 sign
+  reversals** and 3 Dickinson stage changes: AIG FY2018 CFO, GE FY2021 CFO and JPM FY2017 CFI.
+  Two of the three were financial firms, reinforcing the separate financial-sector boundary.
+- **Do not use a single field's revision date as the stage availability date.** In 23 of 218
+  classifiable firm-periods, CFO/CFI/CFF had different LR revision dates; the maximum gap was
+  26 days. The PIT lifecycle label becomes available on `max(cfo_revision_date,
+  cfi_revision_date, cff_revision_date)`.
+
+## 2026-08-06 — Maximum-history PIT research-vintage extraction (Global Data Mart)
+- Date range is free for historical requests: a security-field request costs the same whether
+  it starts in 2010 or at the earliest available date. The frozen GDM price build therefore
+  requests 1900-01-01 through 2026-06-30 and retains whatever Bloomberg returns.
+- Deep BQL fiscal-offset requests work (`fpo=range(-100,0)` annual and `range(-400,0)`
+  quarterly), but Bloomberg materializes null placeholder rows before actual coverage. Preserve
+  them in the compressed raw response for audit, and remove rows with null VALUE from the
+  canonical fact table. AAPL's first non-null annual observations were in the late 1980s and
+  the quarterly query returned roughly 130 populated quarters.
+- A `let` alias is not always the returned result key. `TOTAL_EQUITY` assigned to `#f10`
+  returned as `RR007`; all other tested fields retained `#fNN`. Use an explicit result-key
+  override in the field catalog and fail loudly on unknown result items.
+- PIT controls for fundamentals do not transfer uniformly to static identity fields. In
+  particular, `name(dates=...)` hidden behind a `let` alias failed to resolve, and
+  `id_bb_security()` was not a valid BQL item. Pull identity/GICS fields through reference data
+  when needed and mark them `metadata_is_point_in_time=false`; do not label them as frozen PIT.
+
+## 2026-08-06 — A quota marker needs a terminal-wide circuit breaker, not only an exception
+- The GDM research-vintage build correctly stopped on a BQL payload marker, but its original
+  implementation raised before preserving the rejected payload. That made the exact Bloomberg
+  marker unrecoverable and left other projects free to continue calling the same terminal.
+- OpusBloomberg now owns the shared guard in `quota_guard.py`. A match persists the exact
+  response and context under `outputs/quota_incidents/`, atomically creates
+  `outputs/BLOOMBERG_HARD_STOP.json`, raises a non-retryable error, and sends a best-effort
+  macOS notification. Every `BBG` connection/request checks the sentinel immediately before
+  sending; direct BQL code must do the same explicitly.
+- Bloomberg exposes no dependable remaining-BQL-compute counter. The marker is a refusal, not
+  advance notice. Preflight hit arithmetic remains necessary but cannot replace the hard stop.
+- `ping()` must re-raise `BloombergQuotaError`; converting it to `False` disguises a quota
+  breach as a routine connection failure.
+
+## 2026-08-08 — The field catalog was NOT a census: FieldListRequest finds 73,159 fields, 16,094 more than we had (OpusBloomberg)
+Run: `research/bloomberg_field_audit.py` (metadata-only, ZERO data-quota cost, ~3 min total).
+Run dir: `OpusBloomberg/outputs/discovery/field_audit_20260808_112527/`
+
+Finding 1 — **`FieldListRequest` IS entitled on this DAPI seat** (an open question in the
+2026-08-08 deep-research report). `fieldType="All"` is accepted; one request returned the full
+list in 92 s across ~735 partial-response messages. No search term involved.
+
+Finding 2 — **The 2026-06-12 catalog covers only 78.0% of the field universe.** Census 73,159
+unique fields vs 57,126 in `bloomberg_field_catalog.parquet` → **16,094 missing**. The
+union-of-88-searchSpecs pattern (lessons 2026-06-12 Finding 3) converges on the *lexicon*, not
+the catalog. That earlier "~80 broad+narrow specs converge on the full catalog" conclusion is
+**wrong** and is corrected here.
+
+Finding 3 — **What was missed is not random: 49% of the gap is ARD/ARDR — As Reported Data.**
+ARD 5,587 + ARDR 2,251 = 7,838 fields of as-reported (unrestated) financial-statement line
+items. This matters: as-reported fundamentals are what you want for point-in-time backtests to
+avoid restatement bias, and we did not know they were addressable. Other missed families:
+AAR 365, CUSTOM 341, SHARED 324, IS_ 554, BS_ 339, CF_ 92, `_RT` realtime variants 505,
+insurance/regulatory (AMBEST 192, AHA 217, OSFI 136), central banks (FED 153, SARB 72),
+industry (OIL 147, MINING 77, NGL 63), MSCI 158, CDP 68. The 88 specs were generic English
+words; "ARD Cumulative Effect of Accounting Change - Net" matches none of them.
+
+Finding 4 — ⚠️ **`categoryName` is an ARRAY element in FieldInfoRequest responses and is
+usually EMPTY.** `hasElement("categoryName")` returns True while `numValues()` is 0, so
+`getElementAsString()` raises `IndexOutOfRangeException(..., 327691)`. This killed all 161
+chunks of the first audit run. Always read apiflds fieldInfo elements array-aware and
+empty-safe (`el.isArray()` → join values, else `getValueAsString()`, wrapped in try). Practical
+consequence: **FieldInfoRequest cannot supply categories** — only
+`CategorizedFieldSearchRequest` can, so the 16,094 backfilled rows have mnemonic, description,
+datatype and overrides but an EMPTY `category`. 14,095 of them (87.6%) do carry override lists.
+
+Finding 5 — 61 fields are in the old catalog but absent from the FieldList census, so
+`FieldListRequest` is not a strict superset of CategorizedFieldSearch either. Small, unexplained,
+worth a look before treating 73,159 as final.
+
+Finding 6 — `quota_guard._normalize_service()` only knows `bql` and `refdata` and raises
+`ValueError: Unknown Bloomberg service: //blp/apiflds`. Metadata services have no scope of their
+own. Map apiflds → `"refdata"` (Arjun's call, 2026-08-08): blocked by terminal-wide and refdata
+stops, allowed under a BQL-compute-only stop — matching quota_guard's own `refdata_allowed: true`.
+
+Finding 7 — Chunking `FieldInfoRequest` at 100 IDs/request worked for all 161 chunks, ~0.4 s
+each. The per-request cap is still unknown but is at least 100.
+
+## 2026-08-09 — BDS at scale: three gotchas that zeroed event pulls (Global Data Mart)
+- **Empty scalar sub-elements raise.** `getValueAsString()` on an empty scalar (e.g. a blank
+  'Payable Date' in DVD_HIST_ALL) raises IndexOutOfRangeException — the same behavior the
+  2026-08-08 field audit hit on categoryName. `bbg.py` bds/bds_batch now route through
+  `_safe_scalar_str()` (None for empty). Fix in OpusBloomberg commit of 2026-08-09.
+- **bds_batch raised per-security field errors for the whole batch.** In a survivorship-
+  corrected universe every ~100-name batch contains a delisted shell for which an event field
+  is "BAD_FLD: not applicable", so strict batching zeroes entire pulls while looking like
+  clean empty results. `bds_batch(..., lenient=True)` now maps per-security field errors to
+  empty lists; default stays strict.
+- **Zero-event BDS results must be verified, not trusted.** One run returned all-empty
+  buybacks in-session while the identical fresh-session call returned 95k events (root cause
+  unproven; suspected drain/session state on the 3rd large family in one session). Rule:
+  after any BDS pull, assert total events > 0 per family before writing caches — empty batch
+  caches otherwise mask the failure on every later run. Prefer one family per session.
+- Field-set-keyed batch caches: cache files keyed only by chunk/batch index silently
+  satisfied a different field list's run (7-field stage skipped by a 46-field run's cache).
+  Key resumable caches by a hash of the field set.
+
+## 2026-08-09 — BBG gains bdib() and entitlements(); DAPI has no usable entitlement layer (OpusBloomberg)
+Prompted by evaluating xbbg-mcp. Verdict on that server: **don't adopt it** — it has no
+knowledge of `quota_guard`, so it hands an agent an unguarded path to bdp/bdh over arbitrary
+security lists, which is the exact shape of the 2026-07-27 breach. Its `bflds` tool is also now
+strictly worse than the local 73,220-field catalog. Only two of its tools named real gaps in
+`bbg.py`, and both were cheaper to add directly.
+
+Finding 1 — **`BBG.bdib()` added** — IntradayBarRequest over `//blp/refdata`, inside the existing
+quota guard and `_drain()` pump. Verified live: AAPL 2026-08-07, 60-min bars → 7 bars, correct
+session window, closing-auction volume spike (10.5M vs ~2M) on the final bar.
+Two traps it now documents and validates:
+- ⚠️ **`startDateTime`/`endDateTime` are UTC**, not exchange-local and not Pacific. A US cash
+  session is ~13:30–20:00 UTC in summer. Local times silently return the wrong window or nothing.
+- ⚠️ **Intraday retention is far shallower than daily history.** An empty result for an old date
+  is retention, not a bug. And unlike `hist` (1 hit per security×field regardless of range), an
+  intraday sweep across many securities/windows is expensive — budget it like a ref-loop.
+
+Finding 2 — ⚠️ **There is no usable entitlement layer on a DAPI seat.** `session.createIdentity()`
+returns an identity that reports `seat_type = INVALID_SEAT` and fails EVERY EID check
+(`hasEntitlements` → False) **while data requests in the same session succeed normally** (AAPL
+priced at 313.33 during the exact test). Desktop API has no authorization step — entitlements
+ride on the logged-in Terminal user. `BBG.entitlements()` therefore returns `applies: False` with
+an explanatory note rather than a misleading `entitled: False`; a bare False there would read as
+"data unavailable" and be wrong. **The authoritative availability test is still a 1-security
+`ref()` call.** This also partly answers the deep-research report's unanswered SAPI-vs-BPIPE
+question: the EID machinery exists in blpapi but is inert on this connection type.
+
+Finding 3 — Bridge-topology correction for anyone reasoning about MCP servers or wrappers: the
+blpapi CLIENT runs on macOS and connects over TCP to the VM's DAPI port (10.211.55.3:8194).
+Nothing needs to run on the Windows side except the Terminal itself.

@@ -53,8 +53,9 @@ sys.path.insert(0, '/Users/arjundivecha/Dropbox/AAA Backup/A Working/OpusBloombe
 from bbg import BBG, bloomberg_setup
 ```
 
-4. Call `bloomberg_setup()` once per session before creating `BBG()`. **If it fails, retry once**
-   (first-attempt Step-7 timeouts are common) before concluding the connection is down.
+4. Call `bloomberg_setup()` once per session before creating `BBG()`. A transient first-attempt
+   Step-7 timeout may retry once inside the shared setup. A `BloombergQuotaError` or active
+   hard-stop sentinel must never be retried or bypassed.
 5. Use `with BBG() as bbg:` for all requests.
 6. Probe connectivity (`bbg.ping()` or `bbg.ref("AAPL US Equity", "PX_LAST")`) before broad pulls.
 7. **Test any NEW ticker/field with a 1-security pull before a batch run** — new tickers cost
@@ -78,7 +79,14 @@ with BBG() as bbg:
     panel = bbg.hist_batch(tickers, "PX_LAST", "20200101", "20260601",
                            periodicity="MONTHLY")          # N tickers = 1 request, 1 hit each
     rows  = bbg.bds("AAPL US Equity", "DVD_HIST_ALL")      # bulk/tabular fields
+    bars  = bbg.bdib("SPY US Equity", "2026-08-07 13:30:00",
+                     "2026-08-07 20:00:00", interval=60)   # intraday bars — times are UTC
+    ent   = bbg.entitlements()                             # seat diagnostic, sends no request
 ```
+
+`bdib` times are **UTC** and intraday retention is far shallower than daily history; an
+intraday sweep is priced like a ref-loop, not like `hist`. `entitlements()` returns
+`applies: False` on this DAPI seat — that is expected, not a failure (see lessons.md 2026-08-09).
 
 ## Debug order (when a pull fails)
 
@@ -89,7 +97,8 @@ with BBG() as bbg:
 3. Check the log: `/Users/arjundivecha/Dropbox/AAA Backup/A Working/OpusBloomberg/outputs/connection_log.txt`
 4. Minimal re-test: `BBG().ref("AAPL US Equity", "PX_LAST")`.
 5. If it's a quota error (`#N/A Daily Capacity`, `#N/A Limit`, -4001/-4002): **STOP — do not
-   retry** (see limits.md). Then proceed to user-requested securities/fields.
+   retry** (see limits.md). Inspect the local hard stop with `python quota_guard.py status`;
+   do not make a probe call while it is active.
 6. Field returns nothing? Verify the mnemonic via `//blp/apiflds` FieldSearchRequest or the
    master field list xlsx (see fields.md), and check snapshot-vs-history applicability.
 
@@ -97,7 +106,9 @@ with BBG() as bbg:
 
 - Do not switch to plain `blpapi.Session(...)` unless the user explicitly asks for low-level
   code or the task needs a service BBG doesn't wrap (//blp/bqlsvc, //blp/apiflds,
-  //blp/instruments) — and then copy a reference implementation from repo-index.md.
+  //blp/instruments) — and then copy a reference implementation from repo-index.md. Raw
+  request code must call `quota_guard.assert_bloomberg_calls_allowed()` immediately before
+  `sendRequest()` and `quota_guard.record_quota_breach(...)` on a matching response.
 - Do not use project-specific virtualenvs for Bloomberg calls.
 - Do not skip `bloomberg_setup()` in cross-repo execution.
 - If data is empty or errors, report which setup/debug step failed and the exact command used.

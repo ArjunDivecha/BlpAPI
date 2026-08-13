@@ -347,3 +347,24 @@ Bonds (Comdty): TY1 (UST 10y)  TU1 (UST 2y)  RX1 (Bund)  JB1 (JGB)  "G 1" (Gilt,
 Equity (Index): ES1 (S&P e-mini)  VG1 (EuroStoxx 50)  NK1 (Nikkei OSE)  HI1 (Hang Seng)  PT1 (TSX 60)
 ```
 Pin rolls explicitly in production (see data-catalog.md custom-roll grammar).
+
+## CME micro/e-mini futures — IBKR root → Bloomberg root (VERIFIED live 2026-07-28, BloombergGPT)
+
+For each, the Bloomberg ticker `{root}{monthcode}{yeardigit} {sector}` resolved to a contract
+whose LAST_TRADEABLE_DT and FUT_CONT_SIZE both matched IBKR's reported expiry+multiplier.
+The month/year code is identical to the IBKR/CME globex localSymbol tail (e.g. IBKR M6AZ6 → Z6).
+Note the Bloomberg root ≠ the CME/IBKR root for most of these — discovered via //blp/instruments
+(instrumentListRequest) search on the product description.
+
+  IBKR sym  product                       BBG ticker (Dec26/Sep26/etc.)   sector
+  M6A       Micro AUD/USD (CME)           CRDZ6 Curncy                    Curncy
+  MJY       Micro JPY/USD (CME)           MJYZ6 Curncy                    Curncy   (root matches IBKR)
+  MHG       Micro Copper (COMEX)          MHCU6 Comdty                    Comdty
+  MCL       Micro WTI Crude (NYMEX)       WMIV6 Comdty                    Comdty
+  QG        E-mini Natural Gas (NYMEX)    EOU6 Comdty                     Comdty
+
+Discovery method (copy for other futures): open //blp/instruments, instrumentListRequest with
+query=product description (e.g. "MICRO AUD/USD"), yellowKeyFilter=YK_FILTER_NONE — returns the
+BBG root. Then confirm the specific contract with ref() on FUT_CONT_SIZE + LAST_TRADEABLE_DT
+against the broker's expiry/multiplier before trusting it. Single-digit year (Z6) resolves to
+the active contract.

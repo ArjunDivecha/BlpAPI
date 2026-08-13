@@ -20,6 +20,10 @@ downstream repos import it by absolute path.
   `hist_batch`, `bds`, `ping`), typed error classes (`BloombergError`,
   `BloombergQuotaError`), `detect_vm_ip()`, and `bloomberg_setup()`. This is the module
   downstream repos import.
+- `/Users/.../OpusBloomberg/quota_guard.py` — terminal-wide quota circuit breaker. It stores
+  exact incidents under `outputs/quota_incidents/`, activates
+  `outputs/BLOOMBERG_HARD_STOP.json`, notifies macOS, and blocks all later requests until an
+  explicitly reasoned clearance.
 - `/Users/.../OpusBloomberg/bloomberg_connect.py` — one-time plumbing: 7-step `connect()`
   (VM check → Terminal check → start bbcomm → port forward → firewall → TCP test → live pull),
   logs to `outputs/connection_log.txt`.
@@ -52,6 +56,12 @@ conda run -p "/Users/arjundivecha/Dropbox/AAA Backup/A Working/OpusBloomberg/.ve
 
 # Built-in end-to-end tests (ref, ref_batch, hist, ping against a live Terminal) — this is the suite
 conda run -p "/Users/arjundivecha/Dropbox/AAA Backup/A Working/OpusBloomberg/.venv" python bbg.py
+
+# Offline circuit-breaker tests (makes no Bloomberg calls)
+conda run -p "/Users/arjundivecha/Dropbox/AAA Backup/A Working/OpusBloomberg/.venv" python -m pytest -q tests
+
+# Status is local-only; exit 2 means the hard stop is active
+conda run -p "/Users/arjundivecha/Dropbox/AAA Backup/A Working/OpusBloomberg/.venv" python quota_guard.py status
 
 # Add a package (env is shared by every downstream repo — be conservative)
 conda install -p "/Users/arjundivecha/Dropbox/AAA Backup/A Working/OpusBloomberg/.venv" -c conda-forge <package>
@@ -88,7 +98,9 @@ and proposed in FABLE.md; that is not a mock.)
   `bds()` are silently BLOCKED** over this API (0 rows, no error, even for SPY). Use BQL `holdings(...)`.
 - **Quota errors mean STOP, not retry.** `#N/A Daily Capacity` = 500k daily hits; `#N/A Limit`
   = monthly unique-securities cap; retries deepen the breach. `BloombergQuotaError` is raised
-  and is non-retryable by contract. Full guide: `bloomberg-api-staying-within-limits.md`.
+  and is non-retryable by contract. A matching response also activates the terminal-wide
+  `quota_guard.py` sentinel; do not bypass or delete it. Full guide:
+  `bloomberg-api-staying-within-limits.md`.
 - **Batch error contract:** `ref_batch`/`hist_batch` map a bad ticker to `{"error": ...}` /
   empty list so one bad name doesn't kill the batch. Single-ticker `hist`/`bds` raise instead.
   Preserve both behaviors.
@@ -100,6 +112,8 @@ and proposed in FABLE.md; that is not a mock.)
 Treat `.venv` and the `BBG` API as a public interface — don't break signatures or the env for
 downstream repos. After changes, update `README.md` and, if the usage pattern changed,
 `claude-skill/SKILL.md` and the parent CLAUDE.md's Bloomberg section (keep them in sync).
+Raw `blpapi` consumers must import `assert_bloomberg_calls_allowed` and
+`record_quota_breach` from `quota_guard`; otherwise they can bypass the shared circuit breaker.
 
 ## Current state
 
@@ -111,3 +125,12 @@ downstream repos. After changes, update `README.md` and, if the usage pattern ch
   logic — `bbg.py:detect_vm_ip()` (lines 136-203) accepts `169.254.x`/`172.x` and hardcoded
   fallbacks; `bloomberg_connect.py:check_vm_running()` (lines 97-176) filters them and refuses
   fallbacks. `BBG(host=None)` uses the looser path, so it can silently bind to a stale IP.
+
+
+## Cross-session messaging
+
+Claude Code sessions can message each other directly. `ListAgents` (or `/list-agents`, `/peers`)
+lists reachable sessions; `SendMessage` delivers plain text to one by name. Same-machine delivery
+uses a local socket; cross-machine is reply-only via Remote Control. Use it to hand off a finding
+to a session working elsewhere instead of relaying it through the user. A message is text only —
+never conversation history or files; to share full context, resume the session instead.

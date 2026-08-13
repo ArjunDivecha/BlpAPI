@@ -38,3 +38,7 @@ Thumbs.db
 
 # Outputs (if they contain generated data)
 outputs/
+
+# master ledger: operational data, not code
+logs/master_bloomberg_log.csv
+logs/touched_securities_*.json

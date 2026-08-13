@@ -7,9 +7,26 @@ datatypes, categories, and per-field override lists, harvested from //blp/apifld
 `external/bloomberg_field_catalog.parquet`. Search it BEFORE any live FieldSearchRequest:
 ```python
 import pandas as pd
-df = pd.read_parquet(".../claude-skill/references/external/bloomberg_field_catalog.parquet")
+df = pd.read_parquet("/Users/arjundivecha/.claude/skills/bloomberg-skill/references/external/bloomberg_field_catalog.parquet")
 df[df.description.str.contains("short interest", case=False)][["mnemonic","description","datatype","overrides"]]
 ```
+**⚠️ MEASURED COVERAGE: that catalog holds 78.0% of the field universe.** Audited 2026-08-08 by
+`research/bloomberg_field_audit.py`: a single `FieldListRequest` (`fieldType="All"`, docs off,
+quota-free, 92 s) enumerates **73,159 unique fields** against the catalog's 57,126 — **16,094
+missing**, because the catalog was built from 88 hand-written searchSpecs and therefore converges
+on that lexicon, not on the catalog. Half the gap is **ARD/ARDR — As Reported Data** (7,838
+unrestated financial-statement fields, the right source for point-in-time fundamentals). See
+lessons.md 2026-08-08 for the full family breakdown.
+
+**PROMOTED 2026-08-08:** `external/bloomberg_field_catalog.parquet` now holds the merged catalog
+— **243,740 rows, 73,220 unique fields**, same 7 columns as before, previous version preserved as
+`bloomberg_field_catalog.backup_20260808_114724.parquet`. One file again; search it as usual.
+The only caveat: the 16,094 newly added rows have an EMPTY `category`, because
+`FieldInfoRequest` cannot return categories (its `categoryName` array comes back empty) — only
+`CategorizedFieldSearchRequest` can. So filter those rows by `mnemonic`/`description`, not
+`category`, and don't read an empty category as "uncategorized". Raw gap file and the audit's
+own outputs: `OpusBloomberg/outputs/discovery/field_audit_20260808_112527/`.
+
 Other curated catalogs: `BloombergGPT/Production Data/Bloomberg Master Field List.xlsx` (3,674
 fields), `Comprehensive_Bulk_Fields.xlsx` (530+ BDS fields), `external/bql_data_items.parquet`
 (2,500 most-used BQL items).
@@ -73,6 +90,11 @@ Ratios: ✅ `RETURN_COM_EQY` (ROE), `RETURN_ON_ASSET`, `RETURN_ON_INV_CAPITAL`, 
 - Fiscal overrides for snapshots: `FUND_PER` (Y/S/Q/Q1…), `EQY_FUND_YEAR` (e.g. 2024),
   `EQY_FUND_CRNCY` (currency-convert financials).
 - Fundamentals are restated, not point-in-time — lag 60–120 days for backtests or use BQL PIT.
+- Tested BQL PIT recipe for actual cash-flow fundamentals: combine `fa_act_est_data=a`, `fs=lr`,
+  and an explicit `as_of_date=`. As-of without `fa_act_est_data=a` can return pre-release
+  estimates. For as-of ranges, add `fill=prev`. When deriving a multi-field signal such as a
+  Dickinson stage, availability is the maximum of the component fields' `REVISION_DATE`
+  values; live tests found component lags up to 26 days. See `lessons.md` (2026-08-06).
 
 ## Consensus estimates (BEST_* family) & analyst signals
 ✅ `BEST_EPS`, `BEST_SALES`, plus: `BEST_TARGET_PRICE`, `BEST_PE_RATIO`, `BEST_EPS_NEXT_YR`,
@@ -129,6 +151,13 @@ pulled with PX_LAST — full verified per-country maps in proven-tickers.md.
 ✅ `NAME`, `COUNTRY_ISO`, `COUNTRY_FULL_NAME`, `CRNCY`, `GICS_SECTOR_NAME`,
 `GICS_INDUSTRY_GROUP_NAME`, `GICS_INDUSTRY_NAME`, `INDUSTRY_SECTOR`, `SECURITY_TYP`,
 `EXCHANGE`, `ID_BB_GLOBAL` (FIGI), `TICKER`, `MARKET_STATUS` (ACTV/DLST)
+
+PIT caveat (live GDM test 2026-08-06): these work as Bloomberg reference fields, but do not
+assume the fundamental `as_of_date=`/`dates=` controls apply uniformly. Store retrieval time and
+label classification metadata non-PIT unless a field-specific historical test proves otherwise.
+`ID_BB_SECURITY` works as a reference field but `id_bb_security()` did not resolve in BQL.
+`TOTAL_EQUITY` works as a PIT fundamental item, but may return under BQL result key `RR007`
+instead of its `let` alias.
 
 ## BDS bulk-field families (BloombergGPT guides; IDs from Comprehensive_Bulk_Fields.xlsx)
 - Dividend history: `DVD_HIST_ALL` ✅, `DVD_HIST`, `EQY_DVD_HIST_GROSS`, status variants

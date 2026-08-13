@@ -6,7 +6,7 @@ Full guide: `/Users/arjundivecha/Dropbox/AAA Backup/A Working/OpusBloomberg/bloo
 
 | Limit | Threshold | Reset | Error |
 |---|---|---|---|
-| Daily API hits | ~500,000/day per terminal (1 hit = 1 security × 1 field per refresh) | Midnight **US Eastern** (9pm Pacific) | `#N/A Daily Capacity`, `-4001` |
+| Daily API hits | ~500,000/day per terminal (1 hit = 1 security × 1 field per refresh) | Midnight **Pacific** for Arjun's Terminal | `#N/A Daily Capacity`, `-4001` |
 | Monthly unique securities | proprietary; plan for ~4,000–7,000 new IDs/month | 1st of month | `#N/A Limit`, `-4002` |
 | Concurrent RT fields | 3,500 open subscriptions | drop subs | `NA Limit`, `-3001` |
 | BQL compute capacity | undocumented monthly server budget | calendar month | `#N/A BQL Compute Capacity` |
@@ -15,7 +15,8 @@ Full guide: `/Users/arjundivecha/Dropbox/AAA Backup/A Working/OpusBloomberg/bloo
 
 1. **A quota error means STOP, not retry.** Retries deepen the breach and can trigger
    preemptive throttling (`#N/A Review`). Detect via text scan: "daily capacity", "dly lmt",
-   "mth lmt", "bql compute capacity", "request is blocked", "#N/A", -4001/-4002.
+   "mth lmt", "bql compute capacity", "request is blocked", and structured error codes.
+   Never substring-match numeric field values: a legitimate fundamental can equal `-3001.000000`.
 2. **Repeat queries on a security already used this month are FREE** against the monthly
    unique-ID counter. The first pull of a new ticker is the expensive one → prefer tickers in
    proven-tickers.md; test new tickers one at a time before batch runs.
@@ -37,8 +38,24 @@ Full guide: `/Users/arjundivecha/Dropbox/AAA Backup/A Working/OpusBloomberg/bloo
 Every Bloomberg-pulling script: (a) logs each call to an append-only quota CSV
 (timestamp, script, operation, estimated_hits, rows, elapsed, status), (b) caches results
 incrementally with atomic writes so runs are resumable, (c) skips already-fetched data,
-(d) backs up existing Bloomberg data before overwriting (timestamped copy — see global CLAUDE.md).
+(d) backs up existing Bloomberg data before overwriting (timestamped copy — see global CLAUDE.md),
+and (e) participates in the service-aware OpusBloomberg circuit breaker. `BBG` does this
+automatically. Raw BLPAPI/BQL code must call `quota_guard.assert_bloomberg_calls_allowed()`
+before every `sendRequest()` and `record_quota_breach(...)` on a matching response.
 Reference: `13F/scripts/quota_log.py`.
+
+Local status (no Bloomberg call):
+
+```bash
+conda run -p "/Users/arjundivecha/Dropbox/AAA Backup/A Working/OpusBloomberg/.venv" \
+  python "/Users/arjundivecha/Dropbox/AAA Backup/A Working/OpusBloomberg/quota_guard.py" status
+```
+
+An active terminal/refdata stop blocks `BBG`, `connect()` and `bloomberg_setup()` calls. A
+BQL-compute-only stop blocks `//blp/bqlsvc` while allowing guarded `//blp/refdata` calls.
+Do not delete the sentinel. Clear it only through `quota_guard.py clear
+--confirm CLEAR --reason '...'` after the reset or Bloomberg support confirmation; clearance
+is archived under `outputs/quota_incidents/`.
 
 ## Community heuristics (web research 2026-06-12, corroborating university library guides)
 - Rule of thumb for bulk historical pulls: keep a single batch under **~5,000 rows × 40

@@ -8,6 +8,7 @@ Bloomberg BLPAPI connection library for macOS via Parallels.
 |---|---|
 | `bloomberg_connect.py` | Auto-setup: starts bbcomm, port forwarding, firewall, tests connection |
 | `bbg.py` | Reusable `BBG` class and `bloomberg_setup()` for any script |
+| `quota_guard.py` | Terminal-wide quota circuit breaker, incident evidence, notification and status/clear CLI |
 | `__init__.py` | Package init for cross-repo imports |
 | `CLAUDE.md` | AI assistant instructions for using this library from other repos |
 | `claude-skill/` | The `bloomberg-skill` Claude skill (symlinked into `~/.claude/skills/`) + knowledge base |
@@ -60,6 +61,40 @@ Run scripts with the conda env:
 ```bash
 conda run -p "/Users/arjundivecha/Dropbox/AAA Backup/A Working/OpusBloomberg/.venv" python your_script.py
 ```
+
+## Terminal-Wide Quota Hard Stop
+
+Every `BBG` connection and request checks
+`outputs/BLOOMBERG_HARD_STOP.json`. When Bloomberg returns a recognized daily,
+monthly, realtime-field, blocked-request, or BQL compute-capacity marker,
+OpusBloomberg:
+
+1. saves the exact response and request context under `outputs/quota_incidents/`;
+2. creates the hard-stop sentinel atomically;
+3. displays a macOS notification;
+4. raises a non-retryable error; and
+5. blocks subsequent `BBG`, `connect()` and `bloomberg_setup()` calls across projects.
+
+Check status without making a Bloomberg call:
+
+```bash
+conda run -p "/Users/arjundivecha/Dropbox/AAA Backup/A Working/OpusBloomberg/.venv" \
+  python quota_guard.py status
+```
+
+Clearing is deliberately explicit and archives the sentinel. Do it only after
+the applicable reset or Bloomberg support confirmation:
+
+```bash
+conda run -p "/Users/arjundivecha/Dropbox/AAA Backup/A Working/OpusBloomberg/.venv" \
+  python quota_guard.py clear --confirm CLEAR \
+  --reason "Bloomberg confirmed access is safe"
+```
+
+Raw BLPAPI/BQL consumers that do not use `BBG` must call
+`assert_bloomberg_calls_allowed()` immediately before `sendRequest()` and
+`record_quota_breach(...)` on a matching response. The Global Data Mart frozen
+research-vintage loader is wired this way.
 
 ## Connection Architecture
 
