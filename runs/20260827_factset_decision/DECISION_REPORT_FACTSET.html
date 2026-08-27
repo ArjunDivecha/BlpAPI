@@ -1,0 +1,280 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bloomberg vs FactSet — Decision Report</title>
+<style>
+body { background:#ffffff; color:#1a1a1a; font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;
+  max-width: 68rem; margin: 2rem auto; padding: 0 1.5rem; line-height:1.55; }
+h1 { font-size:1.7rem; border-bottom:2px solid #1a4d3e; padding-bottom:.4rem; }
+h2 { font-size:1.25rem; color:#1a4d3e; margin-top:2rem; }
+h3 { font-size:1.05rem; color:#333; }
+.tw { overflow-x:auto; }
+table { border-collapse:collapse; width:100%; margin:1rem 0; font-size:.88rem; }
+th,td { border:1px solid #cfdcd6; padding:.45rem .6rem; text-align:left; vertical-align:top; }
+th { background:#eef5f2; }
+tr:nth-child(even) td { background:#f8fbfa; }
+code { background:#f1f4f3; padding:.1rem .3rem; border-radius:3px; font-size:.9em; }
+strong { color:#0f3a2e; }
+hr { border:none; border-top:1px solid #cfdcd6; margin:2rem 0; }
+</style></head><body><h1>Bloomberg vs FactSet — Decision Report</h1>
+<p><strong>Date:</strong> 2026-08-27 · <strong>For:</strong> Arjun Divecha
+<strong>Method:</strong> the same 31-category code-level inventory used for the Datastream pass, mapped against
+FactSet by six parallel deep-research streams (PA/PORT, API architecture, pricing, macro/EM,
+derivatives tail, equities/PIT). Every claim below is labeled for verification status.
+<strong>Companions:</strong> <code>COMPARISON_SCAFFOLD.md</code> (three-way table), <code>MASTER_INVENTORY.md</code>,
+<code>../20260827_datastream_decision/DECISION_REPORT.md</code>, <code>../20260827_datastream_decision/NEGOTIATION_STRATEGY.md</code></p>
+<hr />
+<h2>Bottom line</h2>
+<p><strong>Stay with Bloomberg. FactSet costs more than Bloomberg for your specific usage and covers less
+of it.</strong> That is a stronger and cleaner verdict than the Datastream pass produced, and it rests on
+two findings rather than a judgment call:</p>
+<ol>
+<li><strong>Cost inverts against you.</strong> Bloomberg bundles desktop API access into the $31,980. FactSet
+   licenses data feeds separately. Your usage is API-dominant, so you land in FactSet's expensive
+   configuration: <strong>$40,000–$65,000/yr with a feed licence</strong> versus <strong>$22,000–$38,000</strong> without one
+   you can't do without. A real contract — DHS, feed + terminal — annualises at <strong>$54,037</strong>.</li>
+<li><strong>The two alternatives fail in opposite places, and your usage spans both.</strong> FactSet is better
+   than Bloomberg on equities and point-in-time work. Datastream is better than FactSet on rates
+   and derivatives. Neither covers the union — and the union is what you actually run.</li>
+</ol>
+<p>Bloomberg's value is not that it wins any single category. It is that it is the only place holding
+<strong>all</strong> of them under one subscription, at a price below the loaded FactSet configuration.</p>
+<hr />
+<h2>The core finding: opposite failure profiles</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th>Datastream</th>
+<th>FactSet</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Equities, PIT, estimates, analytics</td>
+<td>❌ fails (12 categories, no PORT)</td>
+<td>✅ <strong>wins — beats Bloomberg on PIT fundamentals</strong></td>
+</tr>
+<tr>
+<td>Rates, credit, FX derivatives</td>
+<td>✅ relatively strong (CDS, 6 futures roll rules)</td>
+<td>❌ <strong>fails badly (no CDS, no FX vol, no index OAS)</strong></td>
+</tr>
+<tr>
+<td>Macro breadth</td>
+<td>✅ core strength</td>
+<td>🟡 own collection, decent nationals, thin consensus</td>
+</tr>
+<tr>
+<td>Portfolio analytics</td>
+<td>❌ none</td>
+<td>✅ <strong>exceeds PORT — fully programmatic</strong></td>
+</tr>
+<tr>
+<td>Price for an API-dominant single user</td>
+<td>~$20k+, unverified</td>
+<td><strong>$40–65k — more than Bloomberg</strong></td>
+</tr>
+</tbody>
+</table></div>
+<h2>What FactSet genuinely wins (verified)</h2>
+<ul>
+<li><strong>Point-in-time fundamentals — better than Bloomberg.</strong> <code>/factset-fundamentals/v2/point-in-time</code>
+  returns interval-versioned vintages with <code>pitStart</code>/<code>pitEnd</code>, flags each value Preliminary or
+  Final, and a <code>/periods</code> endpoint reports when each period was first published <em>and superseded</em>.
+  Bloomberg gives one <code>FUNDAMENTAL_PUBLIC_DATE</code> timestamp. Restatement tracking is native here.</li>
+<li><strong>Daily consensus estimates history</strong> — <code>rolling-consensus</code> with FY1/FY2 pinning, frequency
+  defaulting to daily, coverage since 1999. Exactly what Datastream failed.</li>
+<li><strong>Portfolio analytics that exceed PORT</strong> — Brinson-Fachler plus <em>simultaneous</em> risk-based
+  attribution, a choice of risk models (FactSet, Axioma, Barra, Northfield), and — decisively —
+  the whole workflow driven by REST API. PORT is GUI-only. Positions push daily via the OFDB or
+  Model Portfolio APIs from your existing Python.</li>
+<li><strong>API architecture</strong> — REST at <code>api.factset.com</code>, OAuth2. A <strong>"Production User" subscription
+  class exists</strong>, so server/cloud deployment is a <em>priced tier</em>, not a licence violation. That is
+  the categorical opposite of Bloomberg's desktop tether. Standard DataFeed exists specifically to
+  load content into your own database.</li>
+<li><strong>Formula API is a genuine BQL analogue</strong> — FQL time-series plus cross-sectional screening with
+  ad-hoc universes, and "ICSF" which iterates cross-sections across a date range explicitly for
+  backtesting. It even accepts <strong>Bloomberg tickers as input</strong> and translates them.</li>
+<li><strong>GICS</strong> via GICS Direct with history (no forced move to ICB/RBICS), <strong>ETF flows/AUM/NAV</strong>, and
+  clean <strong>symbology</strong> (CUSIP/ISIN/SEDOL/LEI with <code>asOfDate</code> history endpoints).</li>
+<li>Rate limits are a non-issue: 10–25 req/s means your 2,373 hits/day is <strong>~4 minutes of traffic</strong>.</li>
+</ul>
+<h2>What FactSet loses — the blockers</h2>
+<p>Evidence quality here is unusually high: the research enumerated FactSet's <strong>full public sitemap
+(975 URLs, 407 marketplace products)</strong> and cloned <strong>all 163 OpenAPI specs</strong>. Near-exhaustive for
+anything reachable by API or feed. (Workstation-only content was not visible — a real caveat.)</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Category</th>
+<th>Finding</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Sovereign CDS</strong> (ASADO daily)</td>
+<td>❌ Absent from 407 products and 163 specs. CDS appears only as an instrument type you <em>supply</em> to a valuation engine. Datastream carries 127 sovereign series; FactSet carries none.</td>
+</tr>
+<tr>
+<td><strong>FX vol surfaces</strong> (ASADO stress layer)</td>
+<td>❌ Implied vol exists only for listed options, OPRA US only. No ATM/RR/BF for any pair. The Fenics OTC deal began 2023, real-time/tick, Tick History ~13 yrs — no path to daily 2006+.</td>
+</tr>
+<tr>
+<td><strong>Credit index OAS</strong> (Early Warning)</td>
+<td>❌ The Benchmarks API has <strong>no OAS, spread, or duration field at all</strong>. Security-level OAS only, from 2010. And FactSet carries ICE indices as <em>data management</em> — the client holds the ICE licence, so <strong>FactSet is not a route around ICE restrictions.</strong></td>
+</tr>
+<tr>
+<td><strong>CDX/iTraxx on-the-run</strong></td>
+<td>❌ Absent from catalog and all specs.</td>
+</tr>
+<tr>
+<td><strong>OIS/IRS 10Y swaps, 18 ccy</strong> (ASADO)</td>
+<td>❌ Not documented anywhere.</td>
+</tr>
+<tr>
+<td><strong>ECFC calendar-year consensus</strong> (ASADO daily loop)</td>
+<td>❌ FactSet's consensus is per-release, <em>event-level</em> — not calendar-year. Consensus Economics was bundled in 2009 and is absent from the current supplier roster.</td>
+</tr>
+<tr>
+<td><strong>Eco-release history</strong> (Economic Surprise Lab)</td>
+<td>🟡 Fields exist (actual/consensus/surprise/timestamp, 65 countries) but coverage is <strong>"Rolling 30 Days"</strong> with a 90-day max range per request. Nothing supports history to 1990. Whether <code>consensus</code> is a survey <em>median</em> is undocumented.</td>
+</tr>
+<tr>
+<td><strong>Exchange foreign flows</strong> KR/TW/TH/PH/ID</td>
+<td>❌ No documented product.</td>
+</tr>
+<tr>
+<td><strong>Aggregate US short interest</strong></td>
+<td>❌ S3 Partners passthrough is security-level; no aggregate NYSE/US-total series.</td>
+</tr>
+<tr>
+<td><strong>Hedge-fund universe + returns</strong> (13F)</td>
+<td>❌ Confirmed absent across the entire API catalog. Ownership is 13F holdings, not performance.</td>
+</tr>
+<tr>
+<td><strong>Futures continuous series</strong> (GDM)</td>
+<td>⬜/❌ No historical futures price API in any of 163 specs. Grep for <code>rollingFuture\|continuous futur\|roll convention\|frontMonth</code> → <strong>zero hits</strong>. Datastream documents six selectable roll rules; FactSet documents none.</td>
+</tr>
+<tr>
+<td><strong>Sovereign ratings history</strong></td>
+<td>🟡 S&amp;P only, and the feed's <strong>history starts 2010 (16 yrs, short of your 20)</strong>. No direct Moody's feed; <strong>Fitch absent from the supplier roster entirely.</strong></td>
+</tr>
+<tr>
+<td><strong>Russell PIT membership to 1996</strong></td>
+<td>🟡 RUSSELL family carried and dated constituents work, but depth to 1996 undocumented and FTSE Russell is likely a separate licence line.</td>
+</tr>
+<tr>
+<td><strong>Delisting semantics</strong></td>
+<td>⚠️ 180,000+ active <em>and inactive</em> securities, but no delisting-reason or delisting-return field found in public docs. <strong>The largest silent-bias risk</strong> — demand a test extract.</td>
+</tr>
+</tbody>
+</table></div>
+<h2>The economics, laid out</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th>Bloomberg (today)</th>
+<th>FactSet (API-dominant config)</th>
+<th>Datastream</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Annual cost</td>
+<td><strong>$31,980</strong> (verified)</td>
+<td><strong>$40k–65k</strong> with feed licence (inferred from federal contracts)</td>
+<td>~$20k+ (unverified, Workspace + add-ons)</td>
+</tr>
+<tr>
+<td>API access</td>
+<td><strong>Bundled</strong></td>
+<td><strong>Separately licensed</strong> — the crux</td>
+<td>Included</td>
+</tr>
+<tr>
+<td>Categories covered (of 31)</td>
+<td>31</td>
+<td>~18, with 11 hard failures</td>
+<td>~17, with 12 failures + no PORT</td>
+</tr>
+<tr>
+<td>Portfolio analytics</td>
+<td>PORT (GUI-only)</td>
+<td><strong>Better</strong> (programmatic)</td>
+<td>None</td>
+</tr>
+<tr>
+<td>Quota transparency</td>
+<td>❌ undisclosed monthly cap</td>
+<td>❌ units/points budget, contract-negotiated, not public</td>
+<td>✅ 10M/mo, self-metered</td>
+</tr>
+</tbody>
+</table></div>
+<p>Best verified FactSet seat anchor: <strong>$23,646/user/yr</strong> (US Treasury, "premium workstations for up
+to 7 users"). Note that is <em>before</em> PA, risk models, economics feeds, and the data feed — every one
+of which is a separate line item. The Executive Office of the President renewed FactSet at
+<strong>exactly $24,000 two years running (0% uplift)</strong>, which is useful counter-evidence that FactSet
+renewals need not escalate.</p>
+<p><strong>Note the quota point.</strong> You would not escape opaque quotas by moving to FactSet — you would swap
+Bloomberg's undisclosed monthly unique-securities cap for FactSet's undisclosed units/points budget.
+Only Datastream publishes a number (10M datapoints/month).</p>
+<hr />
+<h2>Verdict and what to do</h2>
+<p><strong>Stay with Bloomberg</strong>, and treat the two studies as what they are: a completed, honest survey
+establishing that your requirement is Bloomberg-shaped. Your usage spans the exact union — 34-country
+macro panel, sovereign CDS and FX vol, credit index OAS, US equity PIT, and portfolio analytics —
+that no single competitor covers.</p>
+<p><strong>Still get the FactSet quote.</strong> Three reasons, all real:
+1. It is the external price anchor your Bloomberg negotiation currently lacks — the research found
+   no verified FactSet or Capital IQ per-seat figure anywhere public.
+2. It settles the questions no public source can (below).
+3. If your work ever shifts decisively toward US equities and away from the macro/derivatives
+   panel, FactSet becomes the better platform — genuinely better, not merely cheaper. Knowing the
+   number now dates the option.</p>
+<p><strong>Timing:</strong> FactSet's fiscal year ends <strong>August 31</strong> (verified — FY2025 10-K covers the period
+ending 2025-08-31), and their contracts cluster on a September 1 start. The ideal negotiating
+window is May–July for a Sept 1 start; late-Q4 quota pressure is live <em>now</em>, so a call this week is
+still worth making for the quote itself.</p>
+<p><strong>For the Bloomberg negotiation:</strong> this strengthens your <em>understanding</em> and weakens your bluff.
+You now know your walk-away is expensive, so do not threaten to leave. Follow the strategy already
+written: rate lock (justified by the verified "prevailing rates then offered" renewal clause), the
+60-day notice discipline, stripping ancillaries, and the written use-case blessing. What you may
+truthfully say is that you have completed technical assessments of both major alternatives — which
+is impressive, accurate, and requires disclosing no conclusions.</p>
+<h2>Questions only FactSet can answer</h2>
+<ol>
+<li><strong>Minimum viable bundle for ONE user</strong>: workstation seat + PA + PA Engine API + OFDB/Portfolio
+   API — itemised.</li>
+<li><strong>Standard DataFeed / API licence minimum</strong>, and whether it is purchasable standalone. <em>This
+   single number decides the cost comparison.</em></li>
+<li><strong>Numeric units/points and daily API limits</strong>, in writing.</li>
+<li><strong>Data-usage rights in contract text</strong>: server execution, retained storage/databasing, and
+   whether managing your own capital is "internal use."</li>
+<li>Is Open:Risk with a FactSet equity model included or separately licensed?</li>
+<li>Russell 1000/3000 constituent history depth, and whether FTSE Russell needs its own licence.</li>
+<li><strong>Delisting treatment</strong> — delisting date/reason fields, and whether a delisting return is
+   embedded in <code>totalReturn</code>. Ask for a test extract on 20 known 2000–02 and 2008–09 delistings.</li>
+<li>Any Workstation/Data Navigator CDS spread history, and its source.</li>
+<li>Whether ICE BofA index OAS is deliverable through FactSet today, and under whose licence.</li>
+<li>Continuous-futures roll methodology — is it documented and user-selectable?</li>
+<li>PIT <em>vintage</em> archive start date (distinct from the 1963 raw-history start).</li>
+<li>Economics: resolve the "10+ yrs" tag versus "start &lt; 2000" conflict, and whether PMI is
+    included or separately priced.</li>
+</ol>
+<h2>Trial acceptance test</h2>
+<p>If a trial happens, two API calls settle more than any further desk research:
+<code>/meta/series?category=INTEREST_RATES</code> and <code>/meta/events?type=indicators</code> — these definitively
+resolve sovereign yields, policy rates, and eco-release coverage. Then test: a Brazil sovereign
+CDS series (expect fail), USDKRW 1M ATM vol (expect fail), US HY index OAS from 1994 (expect fail),
+Russell 3000 constituents for May 1996 (expect unknown), AAPL PIT fundamentals with vintages
+(expect pass, and better than Bloomberg), and a WTI continuous series with a specified roll rule
+(expect undocumented).</p>
+<hr />
+<p><em>Verification honesty: verdicts marked ✅/❌ trace to FactSet's own OpenAPI specs, marketplace
+catalog, SEC filings, or federal procurement records. 🟡/⬜ items are explicitly unresolved. All six
+research streams ran with the session's web-search budget exhausted, so they rest on primary-source
+retrieval and are systematically strong on FactSet's documented feed/API surface and weak on
+Workstation-only content and practitioner anecdote. Pricing ranges are inferred from federal
+contracts, not quoted.</em></p></body></html>

@@ -1,0 +1,299 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bloomberg / Datastream / FactSet — Comparison</title>
+<style>
+body { background:#ffffff; color:#1a1a1a; font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;
+  max-width: 68rem; margin: 2rem auto; padding: 0 1.5rem; line-height:1.55; }
+h1 { font-size:1.7rem; border-bottom:2px solid #1a4d3e; padding-bottom:.4rem; }
+h2 { font-size:1.25rem; color:#1a4d3e; margin-top:2rem; }
+h3 { font-size:1.05rem; color:#333; }
+.tw { overflow-x:auto; }
+table { border-collapse:collapse; width:100%; margin:1rem 0; font-size:.88rem; }
+th,td { border:1px solid #cfdcd6; padding:.45rem .6rem; text-align:left; vertical-align:top; }
+th { background:#eef5f2; }
+tr:nth-child(even) td { background:#f8fbfa; }
+code { background:#f1f4f3; padding:.1rem .3rem; border-radius:3px; font-size:.9em; }
+strong { color:#0f3a2e; }
+hr { border:none; border-top:1px solid #cfdcd6; margin:2rem 0; }
+</style></head><body><h1>Three-way comparison scaffold: Bloomberg / Datastream / FactSet</h1>
+<p>Bloomberg and Datastream columns are settled from the 2026-08-27 Datastream research pass
+(<code>../20260827_datastream_decision/</code>). FactSet column is being filled as the six research streams
+report; rows still marked ⬜ are genuinely unresolved, not guessed.</p>
+<p><strong>Status 2026-08-27: COMPLETE.</strong> All six FactSet research streams reported. Residual ⬜ markers
+inside filled cells are genuine sub-questions for a trial/sales call, not gaps in the pass.</p>
+<p><strong>Verdict:</strong> the two alternatives fail in <em>opposite</em> places. FactSet reverses four of Datastream's
+outright failures (PIT fundamentals — better than Bloomberg — daily estimates, GICS, ETF flows) and
+replaces PORT with something programmatically superior. But FactSet is materially <em>worse</em> than
+Datastream on the rates/derivatives tail (no sovereign CDS, no FX vol surfaces, no documented
+futures roll conventions) and thin on macro consensus. See <code>DECISION_REPORT_FACTSET.md</code>.</p>
+<p>Legend: ✅ works as-built · 🟡 different construction / needs check · ❌ fails or absent · ⬜ unknown</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Category (consumer)</th>
+<th>Bloomberg today</th>
+<th>Datastream</th>
+<th>FactSet</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Sovereign yields 2-30Y, 34 ctry, 2000+ (ASADO)</td>
+<td>✅</td>
+<td>🟡</td>
+<td>🟡 INTEREST_RATES category exists; no documented constant-maturity curves</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Sovereign 5Y/1Y CDS, 20 ctry (ASADO)</td>
+<td>✅</td>
+<td>✅ w/ 2010 vendor splice</td>
+<td>❌ absent from 407 products + 163 specs (valuation engine only)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>10Y breakevens, 8 DM (ASADO)</td>
+<td>✅</td>
+<td>🟡</td>
+<td>⬜ not documented</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Sovereign ratings snapshot + 20y history (ASADO)</td>
+<td>✅ (BQL)</td>
+<td>❌ current only</td>
+<td>🟡 S&amp;P only, feed history <strong>2010+ (16y)</strong>; no Moody's feed, Fitch absent</td>
+</tr>
+<tr>
+<td>5</td>
+<td>OIS/IRS 10Y, 18 ccy (ASADO)</td>
+<td>✅</td>
+<td>🟡</td>
+<td>❌ not documented anywhere</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Policy rates daily, 24 ctry (ASADO)</td>
+<td>✅</td>
+<td>✅</td>
+<td>🟡 likely in-core (160+ central banks); series list not public</td>
+</tr>
+<tr>
+<td>7</td>
+<td>ECFC consensus GDP/CPI by year, daily (ASADO)</td>
+<td>✅</td>
+<td>❌ 4yr history cap</td>
+<td>❌ consensus is per-release event-level, NOT calendar-year</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Eco releases: actual + survey + timestamp (ESL)</td>
+<td>✅</td>
+<td>❌ Workspace-only</td>
+<td>🟡 fields yes (actual/consensus/surprise); history <strong>'rolling 30 days'</strong>, 90-day max/request</td>
+</tr>
+<tr>
+<td>9</td>
+<td>S&amp;P Global PMI mfg+svc (ASADO)</td>
+<td>✅</td>
+<td>🟡 licensing unclear</td>
+<td>🟡 licensed passthrough (Markit PMI named supplier); extra fees, no API</td>
+</tr>
+<tr>
+<td>10</td>
+<td>CPI/IP/M2/debt-GDP, 34 ctry (ASADO)</td>
+<td>✅</td>
+<td>✅ core strength</td>
+<td>✅ As-Reported Economics, 176 ctry (add-on feed)</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Country ETF NAV/AUM/flows/short int (ASADO)</td>
+<td>✅</td>
+<td>❌ shares-out unresolved</td>
+<td>✅ Funds v3 /flows /aum /prices; history depth ⬜</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Aggregate US short interest (Early Warning)</td>
+<td>✅</td>
+<td>❌ no evidence</td>
+<td>❌ S3 Partners is security-level; no aggregate series</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Exchange foreign flows KR/TW/TH/PH/ID (ASADO)</td>
+<td>✅</td>
+<td>❌ → CEIC</td>
+<td>❌ no documented product</td>
+</tr>
+<tr>
+<td>14</td>
+<td>FX spot/fwd/NDF (ASADO)</td>
+<td>✅</td>
+<td>✅ 1950+</td>
+<td>✅ WM/Reuters 80+ ccy, 11 tenors incl 3M; NDF history ⬜</td>
+</tr>
+<tr>
+<td>14b</td>
+<td>FX vol surfaces ATM/RR/BF, 24 pairs (ASADO)</td>
+<td>✅</td>
+<td>❌ separate product, DDL</td>
+<td>❌ listed-options IV only (OPRA US); Fenics is 2023+ real-time</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Credit OAS: LF98OAS/LUACOAS (Early Warning)</td>
+<td>✅</td>
+<td>❌ unresolved/endangered</td>
+<td>❌ Benchmarks API has NO OAS field; security-level only, 2010+</td>
+</tr>
+<tr>
+<td>15b</td>
+<td>CDX/iTraxx on-the-run</td>
+<td>✅</td>
+<td>❌ post-2010</td>
+<td>❌ absent from catalog + all specs</td>
+</tr>
+<tr>
+<td>16</td>
+<td>VIX / VIX3M / MOVE (Early Warning)</td>
+<td>✅</td>
+<td>🟡 VIX yes, rest ⬜</td>
+<td>⬜ Benchmarks API is 'Equity Only'; CBOE/ICE are suppliers</td>
+</tr>
+<tr>
+<td>17</td>
+<td>Citi Economic Surprise (ASADO)</td>
+<td>✅</td>
+<td>❌</td>
+<td>🟡 CitiFX Macro Indicators notice exists; CESI specifically ⬜</td>
+</tr>
+<tr>
+<td>18</td>
+<td>Futures: 60 contracts, pinned rolls, 12-deep (GDM)</td>
+<td>✅</td>
+<td>✅ 6 roll rules; depth ⬜</td>
+<td>⬜ content exists; NO documented continuous series or roll rules</td>
+</tr>
+<tr>
+<td>19</td>
+<td>US macro from 1960 (GDM)</td>
+<td>✅</td>
+<td>✅</td>
+<td>🟡 As-Reported covers it; '10+ yrs' tag conflicts with 'start &lt;2000'</td>
+</tr>
+<tr>
+<td>20</td>
+<td><strong>PIT index membership R1000/R3000 to 1996</strong> (GDM/VPG/BEB/200wk)</td>
+<td>✅</td>
+<td>❌ May-2005 wall</td>
+<td>🟡 RUSSELL family carried; depth to 1996 ⬜, licence likely separate</td>
+</tr>
+<tr>
+<td>21</td>
+<td>Survivorship-free US equity history 1996+, ~11k names</td>
+<td>✅</td>
+<td>✅ w/ Ince-Porter screens</td>
+<td>🟡 180k active+inactive; delisting-return/reason ⬜ (bias risk)</td>
+</tr>
+<tr>
+<td>22</td>
+<td>Fundamentals: ratios + raw items, fiscal-aligned</td>
+<td>✅</td>
+<td>✅ (formula diffs)</td>
+<td>✅ WRDS: US 1963+</td>
+</tr>
+<tr>
+<td>22b</td>
+<td><strong>PIT fundamentals vintages</strong> (GDM, LifeCycle)</td>
+<td>✅ (BQL as-of)</td>
+<td>❌ separate product</td>
+<td>✅ <strong>better than Bloomberg</strong> — interval vintages, prelim/final, <code>/periods</code> supersession</td>
+</tr>
+<tr>
+<td>23</td>
+<td>Estimates FY1/FY2 <strong>daily history</strong> (GDM)</td>
+<td>✅</td>
+<td>❌ monthly snapshots</td>
+<td>✅ daily consensus, 1999+ — fixes the Datastream failure</td>
+</tr>
+<tr>
+<td>24</td>
+<td>Dividend/split/buyback event history (GDM)</td>
+<td>✅</td>
+<td>🟡</td>
+<td>✅ /corporate-actions</td>
+</tr>
+<tr>
+<td>25</td>
+<td>GICS classification (13F/WSH/200wk)</td>
+<td>✅</td>
+<td>❌ ICB/TRBC natives</td>
+<td>✅ GICS Direct w/ history (sep. entitlement)</td>
+</tr>
+<tr>
+<td>26</td>
+<td>CUSIP/CINS resolution at 45k scale (13F)</td>
+<td>✅</td>
+<td>✅ (dead CINS ⬜)</td>
+<td>✅ symbology + cusip-history asOfDate; CINS ⬜</td>
+</tr>
+<tr>
+<td>27</td>
+<td>Hedge-fund universe + monthly returns (13F)</td>
+<td>✅ (fundsuniv)</td>
+<td>⬜ Lipper, parity doubtful</td>
+<td>❌ confirmed absent from full API catalog</td>
+</tr>
+<tr>
+<td>28</td>
+<td><strong>PORT portfolio analytics</strong> (the only interactive fn)</td>
+<td>✅</td>
+<td>❌ none</td>
+<td>✅ <strong>exceeds</strong> — PA + Open:Risk, fully programmatic</td>
+</tr>
+<tr>
+<td>29</td>
+<td>API: server/cloud use, databasing rights</td>
+<td>❌ desktop-tethered</td>
+<td>✅</td>
+<td>✅ "Production User" is a priced tier + SDF for databasing; contract text ⬜</td>
+</tr>
+<tr>
+<td>30</td>
+<td>Quota model</td>
+<td>❌ undisclosed monthly cap</td>
+<td>✅ 10M/mo, self-metered</td>
+<td>🟡 10-25 req/s verified (non-issue); units/points budget metered but <strong>numbers contract-negotiated, not public</strong></td>
+</tr>
+<tr>
+<td>31</td>
+<td>Server-side computation / screening</td>
+<td>✅ BQL</td>
+<td>❌ none</td>
+<td>✅ Formula API: FQL time-series + cross-sectional + ICSF for backtesting; accepts Bloomberg tickers as input</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Scoring the decision</h2>
+<p>Datastream failed on <strong>12 categories</strong> and could not do PORT — which is why the Datastream verdict
+was "don't switch outright."</p>
+<p>FactSet is structurally a much closer substitute than Datastream because it is a
+terminal+analytics+data vendor rather than a pure time-series database. The three questions that
+decide it:</p>
+<ol>
+<li><strong>Does FactSet PA genuinely replace PORT?</strong> (row 28) — if yes, the single hardest blocker in
+   the Datastream analysis disappears.</li>
+<li><strong>Does FactSet cover the macro/EM tail</strong> (rows 4, 7, 8, 9, 13, 17) — FactSet's reputation is
+   equities/fundamentals/estimates, and macro is where it is most likely to be thinner than both
+   Bloomberg and Datastream. This is the inverse of the Datastream risk profile.</li>
+<li><strong>Is it actually cheaper all-in</strong>, given FactSet's module pricing — and does FactSet's
+   willingness to negotiate (unlike Bloomberg) change the economics?</li>
+</ol>
+<p>A plausible outcome worth testing explicitly: <strong>FactSet for equities + analytics + API, with the
+34-country macro panel backfilled from cheaper sources</strong> (CEIC, DBnomics, national statistical
+offices, FRED, OECD/IMF) — since much of rows 6, 10, 19 is public data that Bloomberg is merely
+reselling conveniently. That hybrid could be both cheaper and more robust than any single vendor.</p></body></html>
