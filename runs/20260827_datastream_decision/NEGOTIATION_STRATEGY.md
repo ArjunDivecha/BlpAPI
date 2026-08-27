@@ -23,7 +23,11 @@ recommendations were wrong and one was actively dangerous:
 1. **❌ "Ask for documented/raised API entitlements."** The Aug 3 briefing is correct and I was
    wrong: Bloomberg will not publish, disclose, or formally raise the monthly limit. Ask **once**
    to get your use case on the record, then drop it. Pushing burns capital and marks you as a
-   heavy extractor.
+   heavy extractor. *Now verified:* Columbia University Libraries (updated June 2026) states
+   Bloomberg "no longer extends data limits" and the Help Desk "will **NOT** increase the data
+   limit" — documented for educational accounts, with no commercial counter-example found.
+   Bloomberg's documented answer to "more data" is a different product (Data License), not a
+   bigger entitlement — so pair the question with a DL quote request.
 2. **🚨 "Ask for server / scheduled-job use rights."** **Do not do this.** Raising servers,
    VMs, headless execution, or "automation" reroutes you from a $32k retention conversation into
    enterprise licensing and puts compliance attention on your account. The Aug 3 briefing's
@@ -87,6 +91,49 @@ use. Get the FactSet quote. It is the more honest threat and therefore the bette
 
 ---
 
+## ⚠️ The contract trap — verified from Bloomberg's own agreement text
+
+A public-records filing (City of Oceanside, March 2013) contains Bloomberg's standard form
+agreement. I fetched it and **verified these clauses directly in the source text** — saved at
+`source_bloomberg_terminal_contract_oceanside_2013.txt` in this directory.
+
+> "The Schedule Term shall be **automatically renewed for successive two-year periods** unless SR
+> or SP elects not to renew by giving **not less than 60 days' prior written notice** to the
+> other. If this Schedule is so renewed ... the charges payable ... for such renewal period shall
+> be **calculated at the prevailing rates then offered**."
+
+Three consequences, in order of importance:
+
+1. **Miss the 60-day window and you are committed to another two years** at whatever rate is then
+   live — roughly **$64k+ of exposure from one missed calendar reminder.** Diarize the notice date
+   at renewal-minus-90 and send written non-renewal notice *regardless of intent*: it costs
+   nothing and converts an automatic rollover into a negotiation.
+2. **Renewal defaults to prevailing rates** — the January increase rides in automatically unless
+   you amend it. This is precisely why a rate lock is the strongest ask: it is a real,
+   contract-visible amendment, not a courtesy.
+3. **Notice does not avoid charges.** Early termination requires ≥60 days' notice *"and upon
+   payment of the charges set forth in paragraph 3."* There is no cheap exit mid-term.
+
+Also verified in the same document:
+- **Multi-terminal snap-back:** the lower rate is a shared-network/multi-terminal construct, and
+  "at such time as ... multiple terminals are no longer leased, the fee ... shall be increased to
+  the prevailing rate for ... a single terminal basis." So the $3,660 (11.4%) gap between the
+  single and multi rate has **no documented path on one seat.** Ask, expect no.
+- **Circuits and routers are *not* rate-guaranteed** and are terminable by you on 90 days' notice;
+  leased hardware on 30. For a single quant seat these are the genuinely removable dollars —
+  check your invoice for anything you don't need.
+- **Bloomberg Anywhere is billed on the same line as the terminal**, and **BQuant Desktop is
+  included with Anywhere**. Don't let either be sold to you as an upgrade — and note BQuant
+  Desktop is your BQL channel, so confirm it carries over.
+- A formal **Trial License instrument exists**, which makes an extended evaluation a plausible
+  (if undocumented) ask.
+
+⚠️ **Scope caveat:** this is a 2013 municipal form. The structure is corroborated elsewhere, but
+your personal-subscription agreement may differ in specifics. It tells you what to *look for* in
+your own contract — it does not substitute for reading it.
+
+---
+
 ## New ammunition: quantify the price lock
 
 The Aug 3 briefing correctly flags term length as a legitimate probe but doesn't price it.
@@ -103,6 +150,12 @@ Assuming +6.5% in Jan 2027 and Jan 2029, from a $31,980 base:
 
 Since 2 years is Bloomberg's standard term, the baseline ask is the 2-year lock ($2,079); the
 3–4 year versions are the upside probe — *"what does a longer commitment buy me?"*
+
+**Timing matters and favours you right now.** Bloomberg announces increases by letter ahead of the
+January effective date — the Jan 2025 rise was announced 9 Oct 2024. Research found **no Jan 2027
+announcement issued as of today**, which means you are negotiating *before* the letter lands.
+Locking today's rate now is locking ahead of a known-likely increase; locking after the
+announcement is a much harder conversation. Do not let this drift past October.
 
 This is a 4–6% effective discount that Bloomberg can grant **without discounting** — no list-price
 concession, no precedent set. That is exactly why it's more winnable than a headline cut, and it
@@ -164,6 +217,16 @@ additions from this work.
    (3yr) or $8,450 (4yr) if they'll extend.
 7. **Migration/gap accommodation** — a credit or timing accommodation if there's a lapse between
    corporate termination and personal start.
+8. **Strip the ancillaries** — circuits, routers, leased hardware are separately priced, not
+   rate-guaranteed, and terminable by you on 90/30 days' notice. Audit the invoice line by line.
+9. **Multi-terminal rate on a single seat** ($3,660/yr, 11.4%) — low odds given the verified
+   snap-back clause, but it's the largest single prize on the table, so ask once.
+10. **A trial or extended evaluation** before committing — a formal Trial License instrument
+    exists, which makes this a real thing to request rather than a favour.
+
+**Confirm, don't pay extra for:** Bloomberg Anywhere (billed on the same line as the terminal) and
+BQuant Desktop (included with Anywhere — and it's your BQL channel, so verify it carries across
+to the personal subscription).
 
 **Ask once, then drop:** any increase to the monthly DAPI limit.
 **Never raise:** servers, VMs, cloud, headless execution, "automation", multiple machines,
@@ -176,6 +239,13 @@ redistribution, or caching described as limit circumvention.
 - **Never invent a competing offer.** Cite only quotes you actually hold. The vendor community is
   small, reps compare notes, and a fabricated number destroys the credibility your real study
   earns you.
+- **Don't quote the internet's pricing numbers.** Vendr, costbench, godeldiscount and similar
+  pages assert volume tiers, "2-year terms unlock 3–5%", setup fees and termination percentages
+  that are uncorroborated by any primary source and contradict Bloomberg's verified increase
+  history. Citing them marks you as unserious. The only figures worth using are the verified rate
+  card ($31,980 / $28,320), the contract clauses above, and your own measured usage. The Data
+  License and B-PIPE dollar ranges circulating online are likewise unsourced — treat them as
+  unknown until a rep quotes you in writing.
 - **Don't threaten to cancel unless you will.** Bloomberg calls bluffs routinely.
 - **Make an ask, then stop talking.** Don't negotiate against yourself.
 - **Get entitlements and the price lock into the contract**, not an email. Reps rotate territories;
