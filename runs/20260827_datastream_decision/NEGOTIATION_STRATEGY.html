@@ -1,0 +1,213 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bloomberg Negotiation — Ammunition &amp; Strategy</title>
+<style>
+body { background:#ffffff; color:#1a1a1a; font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;
+  max-width: 58rem; margin: 2rem auto; padding: 0 1.5rem; line-height:1.55; }
+h1 { font-size:1.7rem; border-bottom:2px solid #7a2e1e; padding-bottom:.4rem; }
+h2 { font-size:1.25rem; color:#7a2e1e; margin-top:2rem; }
+h3 { font-size:1.05rem; color:#333; }
+table { border-collapse:collapse; width:100%; margin:1rem 0; font-size:.92rem; }
+th,td { border:1px solid #e0d0c9; padding:.45rem .6rem; text-align:left; vertical-align:top; }
+th { background:#f7efec; }
+tr:nth-child(even) td { background:#fdf9f8; }
+code { background:#f3f1f0; padding:.1rem .3rem; border-radius:3px; font-size:.9em; }
+strong { color:#5c2116; }
+blockquote { border-left:3px solid #7a2e1e; margin-left:0; padding-left:1rem; color:#444; font-style:italic; }
+hr { border:none; border-top:1px solid #e0d0c9; margin:2rem 0; }
+</style></head><body><h1>Bloomberg Negotiation — Ammunition &amp; Strategy (supplement)</h1>
+<p><strong>Date:</strong> 2026-08-27 · <strong>For:</strong> Arjun Divecha
+<strong>Builds on:</strong> <code>/Users/arjundivecha/Downloads/bloomberg-personal-subscription-negotiation-briefing.md</code> (2026-08-03)
+<strong>Companion to:</strong> <code>DECISION_REPORT.md</code> (same directory)</p>
+<p><strong>Read the Aug 3 briefing first — it is right, and this document does not replace it.</strong> That
+briefing correctly establishes the structure: you are converting a corporate seat to a personal
+subscription, Bloomberg sells one product at one price, realistic price relief is 0–10%, and the
+wins are continuity + a written use-case blessing + a scoped Data License quote.</p>
+<p><strong>What this adds:</strong> hard measured numbers from your own request ledger (which nobody had on
+Aug 3), the completed 30-category migration study as leverage, quantified value for a price lock,
+and one vulnerability the earlier briefing doesn't mention.</p>
+<hr />
+<h2>Corrections to my own first draft — read these</h2>
+<p>I drafted a version of this document before reading the Aug 3 briefing. Two of its
+recommendations were wrong and one was actively dangerous:</p>
+<ol>
+<li><strong>❌ "Ask for documented/raised API entitlements."</strong> The Aug 3 briefing is correct and I was
+   wrong: Bloomberg will not publish, disclose, or formally raise the monthly limit. Ask <strong>once</strong>
+   to get your use case on the record, then drop it. Pushing burns capital and marks you as a
+   heavy extractor.</li>
+<li><strong>🚨 "Ask for server / scheduled-job use rights."</strong> <strong>Do not do this.</strong> Raising servers,
+   VMs, headless execution, or "automation" reroutes you from a $32k retention conversation into
+   enterprise licensing and puts compliance attention on your account. The Aug 3 briefing's
+   do-not-raise list is right. Your Parallels setup stays out of the conversation entirely.</li>
+<li><strong>⚠️ The utilization statistics below are not an argument for more API quota.</strong> There is no
+   mechanism to trade unused functionality for quota. Use them for price justification and for
+   scoping a Data License quote — not as a "give me more" lever.</li>
+</ol>
+<hr />
+<h2>New ammunition: your measured consumption</h2>
+<p>Computed today from <code>logs/master_bloomberg_log.csv</code> (2026-08-13 → 08-27, 15 days, 85,941 hits)
+and <code>logs/touched_securities_2026-08.json</code>. Nobody had these numbers on Aug 3.</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Measured</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Unique securities touched, partial month</strong></td>
+<td><strong>1,817</strong></td>
+</tr>
+<tr>
+<td>Real data consumption (ex-monitoring)</td>
+<td>2,373 hits/day = <strong>0.47%</strong> of the 500k daily cap</td>
+</tr>
+<tr>
+<td>All-in incl. keepalive pings</td>
+<td>5,729 hits/day = <strong>1.15%</strong> of cap</td>
+</tr>
+<tr>
+<td>Busiest single day</td>
+<td>12,552 hits = <strong>2.51%</strong> of cap</td>
+</tr>
+<tr>
+<td>Interactive Terminal functions used</td>
+<td><strong>1</strong> (PORT)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why the 1,817 matters more than the rest.</strong> The Aug 3 briefing identifies the correct mechanic:
+the monthly limit is modeled on <strong>unique securities</strong>, and a security consumed once doesn't count
+again — so your binding constraint is <em>universe breadth</em>, not query frequency. You now have that
+number measured. Against the informally-reported 4,000–5,000/month guidance, <strong>you are running at
+roughly 35–45% of the line in a half-month</strong> — comfortable, but not so comfortable that a
+universe expansion (the 11,011-name Russell 3000 work in Global Data Mart, the 45k-CUSIP 13F
+master) wouldn't blow straight through it.</p>
+<p><strong>Two concrete uses:</strong>
+- <strong>Scope the Data License Per Security quote precisely.</strong> The Aug 3 briefing says a scoped DL
+  quote is the one concrete deliverable a rep can produce. You can now scope it honestly: ~1,800
+  securities/month steady-state, daily EOD pricing, monthly/quarterly fundamentals, no intraday,
+  no real-time, single consumer, no redistribution.
+- <strong>Justify price relief without asking for quota.</strong> "I use one interactive function and half a
+  percent of the daily entitlement" is a fair, factual basis for asking what they can do on price.</p>
+<hr />
+<h2>New ammunition: the completed migration study</h2>
+<p>Since Aug 3 you have a <strong>30-category, code-level assessment</strong> of replacing Bloomberg with LSEG
+Datastream, covering every pipeline you run. This is materially stronger than "I'm considering
+alternatives" and it is <em>true</em>, which is what makes it usable.</p>
+<p><strong>What you can say, accurately:</strong> the data layer is largely replicable — macro, sovereign yields,
+swaps, FX spot/forwards/NDFs, sovereign CDS, futures with selectable roll conventions, Worldscope
+fundamentals, survivorship-free equity history, even per-security US short interest all map to
+Datastream.</p>
+<p><strong>What you don't volunteer:</strong> that roughly ten categories fail or degrade, and that PORT has no
+equivalent anywhere near this price point.</p>
+<p><strong>The strongest competing quote is FactSet, not LSEG.</strong> The Aug 3 briefing already says get a
+competing bid and names FactSet as credible. The study sharpens <em>why</em>: Datastream replaces
+neither your derivative tail nor PORT, whereas FactSet pairs a serious data API <strong>with portfolio
+analytics</strong> — making it the only realistic single-vendor replacement for both halves of what you
+use. Get the FactSet quote. It is the more honest threat and therefore the better anchor.</p>
+<hr />
+<h2>New ammunition: quantify the price lock</h2>
+<p>The Aug 3 briefing correctly flags term length as a legitimate probe but doesn't price it.
+Bloomberg's pattern: <strong>+9.6% Jan 2023, +6.5% Jan 2025</strong>, on a ~2-year cadence tied to weighted
+global inflation — so the <strong>next increase lands ~Jan 2027</strong>, inside the term you're about to sign.</p>
+<p>Assuming +6.5% in Jan 2027 and Jan 2029, from a $31,980 base:</p>
+<table>
+<thead>
+<tr>
+<th>Deal</th>
+<th>Total paid</th>
+<th>vs. unlocked</th>
+<th>Saving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2 years locked @ $31,980 <em>(standard term)</em></td>
+<td>$63,960</td>
+<td>$66,039</td>
+<td><strong>$2,079</strong> (3.1%)</td>
+</tr>
+<tr>
+<td>3 years locked @ $31,980</td>
+<td>$95,940</td>
+<td>$100,097</td>
+<td><strong>$4,157</strong> (4.2%)</td>
+</tr>
+<tr>
+<td>4 years locked @ $31,980</td>
+<td>$127,920</td>
+<td>$136,370</td>
+<td><strong>$8,450</strong> (6.2%)</td>
+</tr>
+</tbody>
+</table>
+<p>Since 2 years is Bloomberg's standard term, the baseline ask is the 2-year lock ($2,079); the
+3–4 year versions are the upside probe — <em>"what does a longer commitment buy me?"</em></p>
+<p>This is a 4–6% effective discount that Bloomberg can grant <strong>without discounting</strong> — no list-price
+concession, no precedent set. That is exactly why it's more winnable than a headline cut, and it
+stacks with the 0–10% the Aug 3 briefing says is achievable. Offer the long commitment; ask for
+today's rate held across it.</p>
+<hr />
+<h2>The vulnerability the Aug 3 briefing doesn't mention: PORT</h2>
+<p>You use exactly one interactive Terminal function, and the migration study found <strong>no replacement
+for it at any sane price</strong>. LSEG Workspace's portfolio analytics is entitlement-opaque and
+probably Bloomberg-priced; the only commercial Brinson tool found was YCharts at ~$4,800/yr with
+advisor-channel data feeds; the credible path is building it yourself in Python.</p>
+<p><strong>Therefore: keep PORT out of the conversation as a must-have.</strong> If it comes up, stay neutral —
+<em>"I use PORT for performance analytics; I'm evaluating alternatives for that too."</em> Both clauses
+are true. If Bloomberg learns PORT is the thing that can't be replaced, every other ask you make
+gets weaker.</p>
+<p>Separately, and regardless of the negotiation: <strong>build the local Brinson + factor-attribution
+stack anyway</strong> (see <code>research_port_replacement.md</code>). You already have the positions pipeline from
+the PRTU workflow. Until that exists, your PORT dependency is real leverage <em>against</em> you, and
+the cheapest way to strengthen next year's negotiation is to make it not matter.</p>
+<hr />
+<h2>Two things to nail down before the first call</h2>
+<p><strong>1. Your actual numbers.</strong> There is no Bloomberg invoice, contract, or executed agreement
+anywhere on disk — I searched Dropbox/AAA Backup, Documents, Desktop, and Downloads. The only
+figures available are the $31,980 list-price research and a Family Office budget line
+(<code>Dropbox/FamilyOffice/Finance/Divecha Family Office Operating Expenses.xlsx</code>, "Data/Bloomberg",
+$32,500–$50,000 range). <strong>Get your real current rate, contract end date, and notice window from
+email or the Terminal's own account/billing screen before negotiating.</strong> Walking in without your
+own contract terms is the one avoidable unforced error.</p>
+<p><strong>2. Your walk-away number, written down first.</strong> Realistic all-in LSEG replacement is ~$20k+ and
+still fails ~10 categories and doesn't do PORT — so the premium you're paying for Bloomberg is
+roughly $7k–17k/yr, and it buys real things. Decide <em>now</em> what outcome makes you actually
+migrate. Without a reservation price you'll accept whatever is offered.</p>
+<hr />
+<h2>The consolidated ask list</h2>
+<p>Sequenced. Items 1–5 come straight from the Aug 3 briefing and remain the core; 6–7 are the
+additions from this work.</p>
+<ol>
+<li><strong>Price and terms</strong> for a long-time institutional user converting to a personal seat —
+   mention the competing quote here.</li>
+<li><strong>UUID continuity</strong> — defaults, monitors, CDE custom fields, saved EQS screens, Lab projects.</li>
+<li><strong>Bloomberg Lab for Desktop</strong> — included? What are its BQL download limits?</li>
+<li><strong>Written confirmation</strong> that programmatic Desktop API/BQL use for systematic management of
+   your own capital is permitted. <em>(Highest long-term value, costs the rep nothing.)</em></li>
+<li><strong>Data License Per Security quote</strong> — now scopeable at ~1,800 securities/month, daily EOD
+   pricing + monthly fundamentals, single consumer, no redistribution.</li>
+<li><strong>Multi-year price lock at today's rate</strong> — worth $2,079 on the standard 2-year term, $4,157
+   (3yr) or $8,450 (4yr) if they'll extend.</li>
+<li><strong>Migration/gap accommodation</strong> — a credit or timing accommodation if there's a lapse between
+   corporate termination and personal start.</li>
+</ol>
+<p><strong>Ask once, then drop:</strong> any increase to the monthly DAPI limit.
+<strong>Never raise:</strong> servers, VMs, cloud, headless execution, "automation", multiple machines,
+redistribution, or caching described as limit circumvention.</p>
+<hr />
+<h2>Conduct rules</h2>
+<ul>
+<li><strong>Never invent a competing offer.</strong> Cite only quotes you actually hold. The vendor community is
+  small, reps compare notes, and a fabricated number destroys the credibility your real study
+  earns you.</li>
+<li><strong>Don't threaten to cancel unless you will.</strong> Bloomberg calls bluffs routinely.</li>
+<li><strong>Make an ask, then stop talking.</strong> Don't negotiate against yourself.</li>
+<li><strong>Get entitlements and the price lock into the contract</strong>, not an email. Reps rotate territories;
+  their assurances don't survive them.</li>
+<li><strong>Escalate if the answer is a flat no</strong> — first-line reps have narrow authority; retention desks
+  have more.</li>
+<li><strong>Diarize the next notice window immediately</strong> after signing, with a 30-day buffer.</li>
+</ul></body></html>
