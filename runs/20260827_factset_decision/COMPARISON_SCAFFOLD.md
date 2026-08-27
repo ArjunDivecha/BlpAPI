@@ -48,8 +48,9 @@ Legend: ✅ works as-built · 🟡 different construction / needs check · ❌ f
 | 26 | CUSIP/CINS resolution at 45k scale (13F) | ✅ | ✅ (dead CINS ⬜) | ✅ symbology + cusip-history asOfDate; CINS ⬜ |
 | 27 | Hedge-fund universe + monthly returns (13F) | ✅ (fundsuniv) | ⬜ Lipper, parity doubtful | ❌ confirmed absent from full API catalog |
 | 28 | **PORT portfolio analytics** (the only interactive fn) | ✅ | ❌ none | ✅ **exceeds** — PA + Open:Risk, fully programmatic |
-| 29 | API: server/cloud use, databasing rights | ❌ desktop-tethered | ✅ | ⬜ |
-| 30 | Quota model | ❌ undisclosed monthly cap | ✅ 10M/mo, self-metered | ⬜ |
+| 29 | API: server/cloud use, databasing rights | ❌ desktop-tethered | ✅ | ✅ "Production User" is a priced tier + SDF for databasing; contract text ⬜ |
+| 30 | Quota model | ❌ undisclosed monthly cap | ✅ 10M/mo, self-metered | 🟡 10-25 req/s verified (non-issue); units/points budget metered but **numbers contract-negotiated, not public** |
+| 31 | Server-side computation / screening | ✅ BQL | ❌ none | ✅ Formula API: FQL time-series + cross-sectional + ICSF for backtesting; accepts Bloomberg tickers as input |
 
 ## Scoring the decision
 
