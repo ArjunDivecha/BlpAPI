@@ -1,8 +1,17 @@
 # Three-way comparison scaffold: Bloomberg / Datastream / FactSet
 
 Bloomberg and Datastream columns are settled from the 2026-08-27 Datastream research pass
-(`../20260827_datastream_decision/`). FactSet column is pending the six research streams launched
-2026-08-27 and is deliberately left blank rather than guessed.
+(`../20260827_datastream_decision/`). FactSet column is being filled as the six research streams
+report; rows still marked ⬜ are genuinely unresolved, not guessed.
+
+**Status 2026-08-27:** equities/PIT and portfolio-analytics streams complete (rows 11, 20-28).
+Still running: API architecture (rows 29-30), pricing, macro/EM (rows 1-10, 12-13, 16-17, 19),
+derivatives tail (rows 2, 14b, 15, 15b, 18).
+
+**Early read:** FactSet reverses four of Datastream's outright failures — PIT fundamentals (and
+does it *better than Bloomberg*), daily estimates history, GICS, and ETF flows — and replaces PORT
+with something programmatically superior. The open question has moved entirely to the macro/EM and
+derivatives tail, plus price.
 
 Legend: ✅ works as-built · 🟡 different construction / needs check · ❌ fails or absent · ⬜ unknown
 
@@ -18,7 +27,7 @@ Legend: ✅ works as-built · 🟡 different construction / needs check · ❌ f
 | 8 | Eco releases: actual + survey + timestamp (ESL) | ✅ | ❌ Workspace-only | ⬜ |
 | 9 | S&P Global PMI mfg+svc (ASADO) | ✅ | 🟡 licensing unclear | ⬜ |
 | 10 | CPI/IP/M2/debt-GDP, 34 ctry (ASADO) | ✅ | ✅ core strength | ⬜ |
-| 11 | Country ETF NAV/AUM/flows/short int (ASADO) | ✅ | ❌ shares-out unresolved | ⬜ |
+| 11 | Country ETF NAV/AUM/flows/short int (ASADO) | ✅ | ❌ shares-out unresolved | ✅ Funds v3 /flows /aum /prices; history depth ⬜ |
 | 12 | Aggregate US short interest (Early Warning) | ✅ | ❌ no evidence | ⬜ |
 | 13 | Exchange foreign flows KR/TW/TH/PH/ID (ASADO) | ✅ | ❌ → CEIC | ⬜ |
 | 14 | FX spot/fwd/NDF (ASADO) | ✅ | ✅ 1950+ | ⬜ |
@@ -29,16 +38,16 @@ Legend: ✅ works as-built · 🟡 different construction / needs check · ❌ f
 | 17 | Citi Economic Surprise (ASADO) | ✅ | ❌ | ⬜ |
 | 18 | Futures: 60 contracts, pinned rolls, 12-deep (GDM) | ✅ | ✅ 6 roll rules; depth ⬜ | ⬜ |
 | 19 | US macro from 1960 (GDM) | ✅ | ✅ | ⬜ |
-| 20 | **PIT index membership R1000/R3000 to 1996** (GDM/VPG/BEB/200wk) | ✅ | ❌ May-2005 wall | ⬜ |
-| 21 | Survivorship-free US equity history 1996+, ~11k names | ✅ | ✅ w/ Ince-Porter screens | ⬜ |
-| 22 | Fundamentals: ratios + raw items, fiscal-aligned | ✅ | ✅ (formula diffs) | ⬜ |
-| 22b | **PIT fundamentals vintages** (GDM, LifeCycle) | ✅ (BQL as-of) | ❌ separate product | ⬜ |
-| 23 | Estimates FY1/FY2 **daily history** (GDM) | ✅ | ❌ monthly snapshots | ⬜ |
-| 24 | Dividend/split/buyback event history (GDM) | ✅ | 🟡 | ⬜ |
-| 25 | GICS classification (13F/WSH/200wk) | ✅ | ❌ ICB/TRBC natives | ⬜ |
-| 26 | CUSIP/CINS resolution at 45k scale (13F) | ✅ | ✅ (dead CINS ⬜) | ⬜ |
-| 27 | Hedge-fund universe + monthly returns (13F) | ✅ (fundsuniv) | ⬜ Lipper, parity doubtful | ⬜ |
-| 28 | **PORT portfolio analytics** (the only interactive fn) | ✅ | ❌ none | ⬜ |
+| 20 | **PIT index membership R1000/R3000 to 1996** (GDM/VPG/BEB/200wk) | ✅ | ❌ May-2005 wall | 🟡 RUSSELL family carried; depth to 1996 ⬜, licence likely separate |
+| 21 | Survivorship-free US equity history 1996+, ~11k names | ✅ | ✅ w/ Ince-Porter screens | 🟡 180k active+inactive; delisting-return/reason ⬜ (bias risk) |
+| 22 | Fundamentals: ratios + raw items, fiscal-aligned | ✅ | ✅ (formula diffs) | ✅ WRDS: US 1963+ |
+| 22b | **PIT fundamentals vintages** (GDM, LifeCycle) | ✅ (BQL as-of) | ❌ separate product | ✅ **better than Bloomberg** — interval vintages, prelim/final, `/periods` supersession |
+| 23 | Estimates FY1/FY2 **daily history** (GDM) | ✅ | ❌ monthly snapshots | ✅ daily consensus, 1999+ — fixes the Datastream failure |
+| 24 | Dividend/split/buyback event history (GDM) | ✅ | 🟡 | ✅ /corporate-actions |
+| 25 | GICS classification (13F/WSH/200wk) | ✅ | ❌ ICB/TRBC natives | ✅ GICS Direct w/ history (sep. entitlement) |
+| 26 | CUSIP/CINS resolution at 45k scale (13F) | ✅ | ✅ (dead CINS ⬜) | ✅ symbology + cusip-history asOfDate; CINS ⬜ |
+| 27 | Hedge-fund universe + monthly returns (13F) | ✅ (fundsuniv) | ⬜ Lipper, parity doubtful | ❌ confirmed absent from full API catalog |
+| 28 | **PORT portfolio analytics** (the only interactive fn) | ✅ | ❌ none | ✅ **exceeds** — PA + Open:Risk, fully programmatic |
 | 29 | API: server/cloud use, databasing rights | ❌ desktop-tethered | ✅ | ⬜ |
 | 30 | Quota model | ❌ undisclosed monthly cap | ✅ 10M/mo, self-metered | ⬜ |
 
