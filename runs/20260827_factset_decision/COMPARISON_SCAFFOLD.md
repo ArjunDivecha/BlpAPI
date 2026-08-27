@@ -18,7 +18,7 @@ Legend: ✅ works as-built · 🟡 different construction / needs check · ❌ f
 | # | Category (consumer) | Bloomberg today | Datastream | FactSet |
 |---|---|---|---|---|
 | 1 | Sovereign yields 2-30Y, 34 ctry, 2000+ (ASADO) | ✅ | 🟡 | ⬜ |
-| 2 | Sovereign 5Y/1Y CDS, 20 ctry (ASADO) | ✅ | ✅ w/ 2010 vendor splice | ⬜ |
+| 2 | Sovereign 5Y/1Y CDS, 20 ctry (ASADO) | ✅ | ✅ w/ 2010 vendor splice | ❌ absent from 407 products + 163 specs (valuation engine only) |
 | 3 | 10Y breakevens, 8 DM (ASADO) | ✅ | 🟡 | ⬜ |
 | 4 | Sovereign ratings snapshot + 20y history (ASADO) | ✅ (BQL) | ❌ current only | ⬜ |
 | 5 | OIS/IRS 10Y, 18 ccy (ASADO) | ✅ | 🟡 | ⬜ |
@@ -30,13 +30,13 @@ Legend: ✅ works as-built · 🟡 different construction / needs check · ❌ f
 | 11 | Country ETF NAV/AUM/flows/short int (ASADO) | ✅ | ❌ shares-out unresolved | ✅ Funds v3 /flows /aum /prices; history depth ⬜ |
 | 12 | Aggregate US short interest (Early Warning) | ✅ | ❌ no evidence | ⬜ |
 | 13 | Exchange foreign flows KR/TW/TH/PH/ID (ASADO) | ✅ | ❌ → CEIC | ⬜ |
-| 14 | FX spot/fwd/NDF (ASADO) | ✅ | ✅ 1950+ | ⬜ |
-| 14b | FX vol surfaces ATM/RR/BF, 24 pairs (ASADO) | ✅ | ❌ separate product, DDL | ⬜ |
-| 15 | Credit OAS: LF98OAS/LUACOAS (Early Warning) | ✅ | ❌ unresolved/endangered | ⬜ |
-| 15b | CDX/iTraxx on-the-run | ✅ | ❌ post-2010 | ⬜ |
+| 14 | FX spot/fwd/NDF (ASADO) | ✅ | ✅ 1950+ | ✅ WM/Reuters 80+ ccy, 11 tenors incl 3M; NDF history ⬜ |
+| 14b | FX vol surfaces ATM/RR/BF, 24 pairs (ASADO) | ✅ | ❌ separate product, DDL | ❌ listed-options IV only (OPRA US); Fenics is 2023+ real-time |
+| 15 | Credit OAS: LF98OAS/LUACOAS (Early Warning) | ✅ | ❌ unresolved/endangered | ❌ Benchmarks API has NO OAS field; security-level only, 2010+ |
+| 15b | CDX/iTraxx on-the-run | ✅ | ❌ post-2010 | ❌ absent from catalog + all specs |
 | 16 | VIX / VIX3M / MOVE (Early Warning) | ✅ | 🟡 VIX yes, rest ⬜ | ⬜ |
 | 17 | Citi Economic Surprise (ASADO) | ✅ | ❌ | ⬜ |
-| 18 | Futures: 60 contracts, pinned rolls, 12-deep (GDM) | ✅ | ✅ 6 roll rules; depth ⬜ | ⬜ |
+| 18 | Futures: 60 contracts, pinned rolls, 12-deep (GDM) | ✅ | ✅ 6 roll rules; depth ⬜ | ⬜ content exists; NO documented continuous series or roll rules |
 | 19 | US macro from 1960 (GDM) | ✅ | ✅ | ⬜ |
 | 20 | **PIT index membership R1000/R3000 to 1996** (GDM/VPG/BEB/200wk) | ✅ | ❌ May-2005 wall | 🟡 RUSSELL family carried; depth to 1996 ⬜, licence likely separate |
 | 21 | Survivorship-free US equity history 1996+, ~11k names | ✅ | ✅ w/ Ince-Porter screens | 🟡 180k active+inactive; delisting-return/reason ⬜ (bias risk) |
