@@ -243,7 +243,7 @@ def touched_this_month(as_of: Optional[datetime] = None) -> set:
 
 
 def hits_today_master(as_of: Optional[datetime] = None) -> int:
-    """Terminal-wide hits so far in the current PACIFIC day, from the master
+    """Terminal-wide hits so far in the current LOCAL (Central) day, from the master
     ledger alone -- independent of any project's own accounting."""
     if not MASTER_LOG.exists():
         return 0
@@ -264,7 +264,7 @@ def hits_today_master(as_of: Optional[datetime] = None) -> int:
 def _status() -> None:
     n_today = hits_today_master()
     touched = touched_this_month()
-    print(f"[master_ledger] today (Pacific): {n_today:,} hits, terminal-wide, "
+    print(f"[master_ledger] today (local, Central): {n_today:,} hits, terminal-wide, "
           f"from the wire")
     print(f"[master_ledger] this month: {len(touched):,} distinct securities "
           f"touched, from the wire (ground truth, not self-reported)")
