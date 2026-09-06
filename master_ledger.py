@@ -81,6 +81,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
+from zoneinfo import ZoneInfo
 
 _HERE = Path(__file__).resolve().parent
 LOG_DIR = _HERE / "logs"
@@ -89,11 +90,18 @@ FIELDNAMES = ["timestamp", "caller", "request_type", "n_securities",
               "n_fields", "est_hits", "sample_security"]
 
 _WORKING_ROOT = Path("/Users/arjundivecha/Dropbox/AAA Backup/A Working")
+_RESET_TZ = ZoneInfo("America/Chicago")  # reset is midnight LOCAL (terminal) time -- Arjun 2026-09-05
+# terminal's actual reset boundary. UTC would roll the month over ~7-8h early
+# every evening; on 2026-08-31 that put an entire evening's requests into a
+# "September" touched-set file while the terminal was still in August.
 
 
 def _touched_file(as_of: Optional[datetime] = None) -> Path:
     dt = as_of or datetime.now(timezone.utc)
-    return LOG_DIR / f"touched_securities_{dt:%Y-%m}.json"
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    local = dt.astimezone(_RESET_TZ)
+    return LOG_DIR / f"touched_securities_{local:%Y-%m}.json"
 
 
 def _infer_caller() -> str:
@@ -242,14 +250,14 @@ def hits_today_master(as_of: Optional[datetime] = None) -> int:
     import pandas as pd  # local import: keep the module importable without pandas
     d = pd.read_csv(MASTER_LOG)
     ts = pd.to_datetime(d["timestamp"], format="ISO8601", utc=True)
-    local = ts.dt.tz_convert("America/Los_Angeles")
+    local = ts.dt.tz_convert("America/Chicago")
     now = as_of or datetime.now(timezone.utc)
     # pd.Timestamp refuses tz= alongside an already-tz-aware datetime; convert
     # rather than construct, so this works for both aware and naive inputs.
     now_ts = pd.Timestamp(now)
     if now_ts.tzinfo is None:
         now_ts = now_ts.tz_localize("UTC")
-    today = now_ts.tz_convert("America/Los_Angeles").strftime("%Y-%m-%d")
+    today = now_ts.tz_convert("America/Chicago").strftime("%Y-%m-%d")
     return int(d.loc[local.dt.strftime("%Y-%m-%d") == today, "est_hits"].sum())
 
 
