@@ -90,7 +90,7 @@ FIELDNAMES = ["timestamp", "caller", "request_type", "n_securities",
               "n_fields", "est_hits", "sample_security"]
 
 _WORKING_ROOT = Path("/Users/arjundivecha/Dropbox/AAA Backup/A Working")
-_RESET_TZ = ZoneInfo("America/Chicago")  # reset is midnight LOCAL (terminal) time -- Arjun 2026-09-05
+_RESET_TZ = ZoneInfo("America/New_York")  # reset is midnight EASTERN (NY) -- measured from the 2026-09-06 -4001 breach
 # terminal's actual reset boundary. UTC would roll the month over ~7-8h early
 # every evening; on 2026-08-31 that put an entire evening's requests into a
 # "September" touched-set file while the terminal was still in August.
@@ -243,28 +243,28 @@ def touched_this_month(as_of: Optional[datetime] = None) -> set:
 
 
 def hits_today_master(as_of: Optional[datetime] = None) -> int:
-    """Terminal-wide hits so far in the current LOCAL (Central) day, from the master
+    """Terminal-wide hits so far in the current EASTERN (NY) day, from the master
     ledger alone -- independent of any project's own accounting."""
     if not MASTER_LOG.exists():
         return 0
     import pandas as pd  # local import: keep the module importable without pandas
     d = pd.read_csv(MASTER_LOG)
     ts = pd.to_datetime(d["timestamp"], format="ISO8601", utc=True)
-    local = ts.dt.tz_convert("America/Chicago")
+    local = ts.dt.tz_convert("America/New_York")
     now = as_of or datetime.now(timezone.utc)
     # pd.Timestamp refuses tz= alongside an already-tz-aware datetime; convert
     # rather than construct, so this works for both aware and naive inputs.
     now_ts = pd.Timestamp(now)
     if now_ts.tzinfo is None:
         now_ts = now_ts.tz_localize("UTC")
-    today = now_ts.tz_convert("America/Chicago").strftime("%Y-%m-%d")
+    today = now_ts.tz_convert("America/New_York").strftime("%Y-%m-%d")
     return int(d.loc[local.dt.strftime("%Y-%m-%d") == today, "est_hits"].sum())
 
 
 def _status() -> None:
     n_today = hits_today_master()
     touched = touched_this_month()
-    print(f"[master_ledger] today (local, Central): {n_today:,} hits, terminal-wide, "
+    print(f"[master_ledger] today (Eastern, NY): {n_today:,} hits, terminal-wide, "
           f"from the wire")
     print(f"[master_ledger] this month: {len(touched):,} distinct securities "
           f"touched, from the wire (ground truth, not self-reported)")
