@@ -58,14 +58,10 @@ from quota_guard import (
     record_quota_breach,
 )
 
-try:
-    from master_ledger import log_request as _master_log_request
-except Exception:  # noqa: BLE001
-    # The gate must degrade to a no-op rather than break Bloomberg access if
-    # master_ledger is missing or unimportable. Visibility is important;
-    # keeping the terminal usable is more important.
-    def _master_log_request(_request) -> None:  # type: ignore[misc]
-        return None
+# The budget gate is mandatory: if it cannot be imported, bbg.py must not
+# import either. (The old master_ledger import degraded to a no-op on failure;
+# a gate that silently disappears is the problem this replaced.)
+from budget_gate import BloombergBudgetRefused, gated_send as _gated_send
 
 
 # =============================================================================
@@ -88,6 +84,12 @@ class BloombergError(RuntimeError):
 class BloombergQuotaError(BloombergError):
     """Quota / capacity / 'request is blocked'. The caller MUST stop and must NOT
     retry — retries deepen the breach (see bloomberg-api-staying-within-limits.md)."""
+
+
+class BloombergBudgetError(BloombergQuotaError):
+    """Our own budget gate (budget_gate.py) refused the request before sending.
+    Nothing reached Bloomberg and no hard stop was recorded. Stop; do not retry.
+    Subclasses BloombergQuotaError so existing stop-never-retry handlers apply."""
 
 
 def _is_quota(text) -> bool:
@@ -310,6 +312,9 @@ class BBG:
         opts.setServerPort(self.port)
 
         self.session = blpapi.Session(opts)
+        # bbg.py checks every response for quota errors itself (_drain), so the
+        # blpapi hook's own scan skips sessions carrying this marker.
+        self.session._opus_bbg_managed = True
 
         if not self.session.start():
             raise ConnectionError(
@@ -371,18 +376,18 @@ class BBG:
                 return
 
     def _send_request(self, request) -> None:
-        """Check the refdata circuit breaker immediately before sending.
+        """Send through the budget gate (budget_gate.py).
 
-        Also records the request in the MASTER LEDGER (master_ledger.py) --
-        the single gate that sees every Bloomberg request from every project,
-        reading the actual wire request rather than trusting a calling
-        script's self-report. See master_ledger.py's header for why that
-        distinction matters. Logging can never block a call: log_request
-        swallows all its own errors.
+        The gate checks the hard stop, the daily hit ceiling, the monthly
+        unique-security ceiling and the caller's allowance/approvals, records
+        the request in the MASTER LEDGER (master_ledger.py), and only then
+        sends. A refusal raises BloombergBudgetError; nothing is sent.
         """
         _assert_calls_allowed()
-        _master_log_request(request)
-        self.session.sendRequest(request)
+        try:
+            _gated_send(request, lambda: self.session.sendRequest(request))
+        except BloombergBudgetRefused as exc:
+            raise BloombergBudgetError(str(exc)) from exc
 
     # =========================================================================
     # REFERENCE DATA (current/snapshot values)

@@ -42,3 +42,7 @@ outputs/
 # master ledger: operational data, not code
 logs/master_bloomberg_log.csv
 logs/touched_securities_*.json
+logs/.budget_gate.lock
+logs/gate_usage_*.json
+logs/budget_refusals.csv
+*.bak_*

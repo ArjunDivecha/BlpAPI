@@ -81,6 +81,34 @@ and proposed in FABLE.md; that is not a mock.)
   (~23 MB of parquet/PDF/CSV, tracked in git).
 - `outputs/` is **gitignored**; anything you must keep goes elsewhere or gets committed explicitly.
 
+## The budget gate (2026-09-21) — every Bloomberg request goes through it
+
+`budget_gate.py` refuses a request **before it is sent** when it would spend quota nobody
+approved. It was built after a one-off option-chain pull added 2,602 contracts to September
+2026's count (5,007 → 7,610) and Bloomberg answered with a `-4002` that blocked the terminal.
+The ledger logged that pull perfectly; logging is not a budget.
+
+- **Two entry points, one gate.** `bbg.py`'s `BBG._send_request` calls it, and
+  `opus_blpapi_hook.py` patches `blpapi.Session` itself at interpreter start (via
+  `.venv/lib/python3.12/site-packages/opusbloomberg_gate.pth`) so scripts that `import blpapi`
+  directly are gated too. `python opus_blpapi_hook.py check` confirms the patch.
+  **Any Bloomberg script must run under this `.venv`** — another interpreter is ungated.
+- **Rules** (`budget_config.json`): monthly ceiling 3,800 distinct securities (Eastern month);
+  daily ceiling 450,000 hits; each caller (project directory, or script name outside
+  `A Working/`) may add 150 new non-recurring names a month. Names already touched this month
+  are free. "Recurring" = touched in both previous months (plus `recurring_extra.json`).
+- **Refusal** raises `BloombergBudgetError` (a `BloombergQuotaError`): stop, never retry, never
+  work around. It does not trip the hard stop. Refusals are logged to `logs/budget_refusals.csv`.
+- **Approvals are Arjun's decision, never an agent's.** Spend beyond the allowance needs
+  `python budget_gate.py approve --caller ... --month YYYY-MM --names N --reason ... --confirm APPROVE`,
+  run by Arjun or on his explicit instruction for that specific spend. Do not create, edit or
+  enlarge approval files, `budget_config.json`, `recurring_extra.json` or `logs/gate_usage_*.json`
+  to get a request through.
+- **Plan before pulling:** `python budget_gate.py status`, and
+  `python budget_gate.py estimate --caller "<project>" --securities-file names.txt` to see whether
+  a list would pass before writing the pull.
+- There is deliberately no switch that turns the gate off.
+
 ## Conventions & gotchas (do not rediscover)
 
 - **All values come back as strings** (`getElementAsString`) — callers convert. Prefer the
@@ -112,8 +140,9 @@ and proposed in FABLE.md; that is not a mock.)
 Treat `.venv` and the `BBG` API as a public interface — don't break signatures or the env for
 downstream repos. After changes, update `README.md` and, if the usage pattern changed,
 `Codex-skill/SKILL.md` and the parent AGENTS.md's Bloomberg section (keep them in sync).
-Raw `blpapi` consumers must import `assert_bloomberg_calls_allowed` and
-`record_quota_breach` from `quota_guard`; otherwise they can bypass the shared circuit breaker.
+Raw `blpapi` consumers are gated by `opus_blpapi_hook.py` as long as they run under this
+`.venv`; new code should use `BBG` rather than raw `blpapi`. Never add a second path to
+Bloomberg that skips `budget_gate.gated_send`.
 
 ## Current state
 

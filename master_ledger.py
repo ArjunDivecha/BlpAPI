@@ -77,6 +77,7 @@ from __future__ import annotations
 import csv
 import inspect
 import json
+import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -84,7 +85,9 @@ from typing import Any, Optional
 from zoneinfo import ZoneInfo
 
 _HERE = Path(__file__).resolve().parent
-LOG_DIR = _HERE / "logs"
+# OPUSBLOOMBERG_GATE_DIR relocates the ledger together with budget_gate.py's
+# files -- tests only. Read at import, so set it before importing.
+LOG_DIR = Path(os.environ.get("OPUSBLOOMBERG_GATE_DIR", _HERE)) / "logs"
 MASTER_LOG = LOG_DIR / "master_bloomberg_log.csv"
 FIELDNAMES = ["timestamp", "caller", "request_type", "n_securities",
               "n_fields", "est_hits", "sample_security"]
@@ -104,13 +107,19 @@ def _touched_file(as_of: Optional[datetime] = None) -> Path:
     return LOG_DIR / f"touched_securities_{local:%Y-%m}.json"
 
 
+_PLUMBING = {"master_ledger.py", "bbg.py", "budget_gate.py", "opus_blpapi_hook.py"}
+
+
 def _infer_caller() -> str:
-    """Best-effort: the first stack frame outside this file and bbg.py,
-    reported as its containing project directory under A Working/."""
+    """Best-effort: the first stack frame outside the OpusBloomberg plumbing
+    (this file, bbg.py, the budget gate, the blpapi hook) and outside any
+    installed package, reported as its containing project directory under
+    A Working/ -- or the script's file name when it lives elsewhere."""
     try:
         for frame_info in inspect.stack():
             path = Path(frame_info.filename).resolve()
-            if path.name in ("master_ledger.py", "bbg.py"):
+            if path.name in _PLUMBING or "site-packages" in path.parts \
+                    or frame_info.filename.startswith("<"):
                 continue
             try:
                 rel = path.relative_to(_WORKING_ROOT)
@@ -182,8 +191,11 @@ def _extract_request_type(request: Any) -> str:
         return "unknown"
 
 
-def log_request(request: Any) -> None:
-    """Called from bbg.py's _send_request, right before the request is sent.
+def log_request(request: Any, caller: Optional[str] = None,
+                securities: Optional[list[str]] = None,
+                n_fields: Optional[int] = None) -> None:
+    """Called from budget_gate.gated_send, right before the request is sent.
+    The gate passes what it already extracted so both see the same request.
 
     Charge-at-send: this records that a request WENT OUT, not its outcome.
     Never raises -- a bug here must never be able to block a real Bloomberg
@@ -191,13 +203,15 @@ def log_request(request: Any) -> None:
     """
     try:
         LOG_DIR.mkdir(parents=True, exist_ok=True)
-        securities = _extract_securities(request)
-        n_fields = _extract_field_count(request)
-        req_type = _extract_request_type(request)
+        if securities is None:
+            securities = _extract_securities(request)
+        if n_fields is None:
+            n_fields = _extract_field_count(request)
+        req_type = _extract_request_type(request) if request is not None else "Subscription"
 
         row = {
             "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "caller": _infer_caller(),
+            "caller": caller or _infer_caller(),
             "request_type": req_type,
             "n_securities": len(securities),
             "n_fields": n_fields,

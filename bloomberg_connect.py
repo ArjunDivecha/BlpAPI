@@ -488,6 +488,7 @@ def test_bloomberg_data(vm_ip, log_file=None):
     opts.setServerHost(vm_ip)
     opts.setServerPort(BLOOMBERG_PORT)
     session = blpapi.Session(opts)
+    session._opus_bbg_managed = True  # this function scans its own responses for quota errors
 
     log(f"  Connecting to {vm_ip}:{BLOOMBERG_PORT}...", log_file)
     if not session.start():
