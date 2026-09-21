@@ -45,6 +45,7 @@ NOTES:
 """
 
 import blpapi
+import json
 import subprocess
 import socket
 import time
@@ -97,9 +98,9 @@ def _is_quota(text) -> bool:
     return is_quota_error(text)
 
 
-def _assert_calls_allowed() -> None:
+def _assert_calls_allowed(service: str = "refdata") -> None:
     try:
-        assert_bloomberg_calls_allowed("refdata")
+        assert_bloomberg_calls_allowed(service)
     except BloombergHardStop as exc:
         raise BloombergQuotaError(str(exc)) from exc
 
@@ -294,6 +295,7 @@ class BBG:
         self.port = port
         self.session = None
         self._service = None
+        self._bql_svc = None
 
     # =========================================================================
     # CONNECTION MANAGEMENT
@@ -334,6 +336,7 @@ class BBG:
             self.session.stop()
             self.session = None
             self._service = None
+            self._bql_svc = None
 
     def __enter__(self):
         """Context manager entry — connects automatically."""
@@ -375,7 +378,7 @@ class BBG:
             if event.eventType() == blpapi.Event.RESPONSE:
                 return
 
-    def _send_request(self, request) -> None:
+    def _send_request(self, request, service: str = "refdata") -> None:
         """Send through the budget gate (budget_gate.py).
 
         The gate checks the hard stop, the daily hit ceiling, the monthly
@@ -383,7 +386,7 @@ class BBG:
         the request in the MASTER LEDGER (master_ledger.py), and only then
         sends. A refusal raises BloombergBudgetError; nothing is sent.
         """
-        _assert_calls_allowed()
+        _assert_calls_allowed(service)
         try:
             _gated_send(request, lambda: self.session.sendRequest(request))
         except BloombergBudgetRefused as exc:
@@ -947,6 +950,127 @@ class BBG:
     # =========================================================================
     # ENTITLEMENT DIAGNOSTIC (local — sends no request, costs no quota)
     # =========================================================================
+
+    # =========================================================================
+    # BQL (//blp/bqlsvc) -- added 2026-09-21
+    # =========================================================================
+    # Before this, nine scripts across seven repos opened their own raw
+    # blpapi sessions to reach BQL because BBG had no BQL method, and the
+    # scheduled ASADO sovereign-ratings job sent BQL with no hard-stop check
+    # at all. Use these instead of a raw session.
+
+    def _bql_service(self):
+        if getattr(self, "_bql_svc", None) is None:
+            if self.session is None:
+                raise ConnectionError("Not connected. Call connect() or use BBG() as a context manager.")
+            if not self.session.openService("//blp/bqlsvc"):
+                raise ConnectionError("Failed to open //blp/bqlsvc service.")
+            self._bql_svc = self.session.getService("//blp/bqlsvc")
+        return self._bql_svc
+
+    @staticmethod
+    def _bql_payload(msg) -> Optional[Dict[str, Any]]:
+        """The BQL answer is a scalar 'result' message whose VALUE is a JSON
+        string (commit 56db3a1). Fall back to toPy() for other shapes."""
+        try:
+            return json.loads(msg.asElement().getValueAsString())
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            py = msg.toPy()
+        except Exception:  # noqa: BLE001
+            return None
+        if isinstance(py, str):
+            try:
+                return json.loads(py)
+            except ValueError:
+                return None
+        if isinstance(py, dict):
+            inner = py.get("result", py)
+            if isinstance(inner, str):
+                try:
+                    return json.loads(inner)
+                except ValueError:
+                    return None
+            return inner if isinstance(inner, dict) else None
+        return None
+
+    def bql(self, expression: str, timeout_total: int = 300) -> Dict[str, Any]:
+        """Run one BQL query and return the parsed result dict
+        (``{"results": {field: {"idColumn", "valuesColumn", "secondaryColumns"}},
+        "responseExceptions": [...]}``).
+
+        Goes through the budget gate and the BQL-scoped hard stop like every
+        other request. Uses the EXCEL appName unlock -- without it Bloomberg
+        answers with a misleading "User not authorized to use BQL".
+        Raises BloombergQuotaError on a capacity marker (and records the hard
+        stop), BloombergError on any other responseExceptions entry, and
+        TimeoutError if no final RESPONSE arrives within timeout_total seconds.
+        """
+        svc = self._bql_service()
+        request = svc.createRequest("sendQuery")
+        request.set("expression", expression)
+        try:
+            request.getElement("clientContext").setElement("appName", "EXCEL")
+        except blpapi.NotFoundException:
+            pass
+        self._send_request(request, service="bql")
+
+        result: Dict[str, Any] = {}
+        deadline = time.monotonic() + timeout_total
+        while True:
+            if time.monotonic() > deadline:
+                raise TimeoutError(f"BQL request exceeded {timeout_total}s: {expression[:80]}")
+            event = self.session.nextEvent(2000)
+            if event.eventType() == blpapi.Event.TIMEOUT:
+                continue
+            for msg in event:
+                payload = self._bql_payload(msg)
+                if payload is None:
+                    try:
+                        payload = msg.toPy()
+                    except Exception:  # noqa: BLE001
+                        payload = str(msg)
+                if is_quota_error(payload):
+                    incident = record_quota_breach(
+                        source="OpusBloomberg/bbg.py",
+                        operation="BQL response",
+                        payload=payload,
+                        context={"expression": expression[:500]},
+                        service="bql",
+                    )
+                    raise BloombergQuotaError(
+                        f"BQL quota/capacity marker -- STOP, do not retry; incident={incident}")
+                if isinstance(payload, dict) and ("results" in payload or "responseExceptions" in payload):
+                    result = payload
+            if event.eventType() == blpapi.Event.RESPONSE:
+                break
+
+        errors = [str(e.get("message", e)) if isinstance(e, dict) else str(e)
+                  for e in (result.get("responseExceptions") or [])]
+        if errors:
+            raise BloombergError("BQL error: " + " | ".join(errors))
+        return result
+
+    @staticmethod
+    def bql_tables(result: Dict[str, Any]) -> Dict[str, Any]:
+        """One pandas DataFrame per requested field: columns ID, <field>, plus
+        any secondary columns (DATE, CURRENCY, ...). Values are as Bloomberg
+        returned them; callers convert types."""
+        import pandas as pd  # local: bbg.py stays importable without pandas
+        tables = {}
+        for field, block in (result.get("results") or {}).items():
+            data = {"ID": (block.get("idColumn") or {}).get("values", []),
+                    field: (block.get("valuesColumn") or {}).get("values", [])}
+            for sec in block.get("secondaryColumns") or []:
+                if sec.get("name"):
+                    data[sec["name"]] = sec.get("values", [])
+            tables[field] = pd.DataFrame(data)
+        return tables
+
+    def bql_frame(self, expression: str, timeout_total: int = 300):
+        """bql() then bql_tables(): {field: DataFrame}."""
+        return self.bql_tables(self.bql(expression, timeout_total=timeout_total))
 
     def entitlements(self, eids: Optional[List[int]] = None,
                      service_uri: str = "//blp/refdata") -> Dict[str, Any]:

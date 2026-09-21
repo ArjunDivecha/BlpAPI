@@ -119,7 +119,9 @@ The ledger logged that pull perfectly; logging is not a budget.
   It retries exactly once internally — do not add more retries.
 - **The Step-2 Terminal-process check is a heuristic only** — `prlctl tasklist` can miss
   Terminal processes in another Windows session while pulls still work; Step 7 is the real gate.
-- **BQL works over this connection but only with the EXCEL unlock**: open `//blp/bqlsvc`,
+- **BQL: use `BBG().bql(expr)` / `bql_frame(expr)`** (added 2026-09-21) — gated, BQL-scoped hard stop,
+  EXCEL unlock built in, `responseExceptions` raised. Never open a raw `//blp/bqlsvc` session.
+  Background: open `//blp/bqlsvc`,
   `sendQuery`, set `clientContext.appName = "EXCEL"`. Without it you get a misleading "User not
   authorized to use BQL" that is NOT an entitlement problem. Ref: `13F/scripts/screen_hedge_funds_bql.py`.
 - **`FUND_HOLDINGS` / `FUND_ALL_HOLDINGS` / `CURRENT_PORT_HOLDINGS` / `INDX_MWEIGHT_HIST` via

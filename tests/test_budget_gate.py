@@ -23,15 +23,13 @@ def gate(tmp_path, monkeypatch):
     monkeypatch.setenv("OPUSBLOOMBERG_INCIDENT_DIR", str(tmp_path / "incidents"))
     import master_ledger
     import budget_gate
-    importlib.reload(master_ledger)
-    importlib.reload(budget_gate)
+    importlib.reload(master_ledger)  # LOG_DIR is fixed at import; budget_gate reads env per call
     (tmp_path / "logs").mkdir()
     (tmp_path / "budget_config.json").write_text(json.dumps(
         {"monthly_ceiling": 100, "daily_hit_ceiling": 1000, "free_new_per_caller_month": 10}))
     budget_gate._hits_cache.update(day=None)
     yield budget_gate
     importlib.reload(master_ledger)
-    importlib.reload(budget_gate)
 
 
 def touch(tmp_path, key, names):
