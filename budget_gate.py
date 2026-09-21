@@ -364,7 +364,10 @@ def gated_send(request: Any, send: Callable[[], Any], *, caller: Optional[str] =
     """
     if in_gate():
         return send()
-    quota_guard.assert_bloomberg_calls_allowed("refdata")
+    # BQL requests (//blp/bqlsvc "sendQuery") answer to a BQL-scoped stop as
+    # well as a terminal-wide one; everything else is treated as refdata.
+    is_bql = request is not None and master_ledger._extract_request_type(request) == "sendQuery"
+    quota_guard.assert_bloomberg_calls_allowed("bql" if is_bql else "refdata")
     caller = caller or master_ledger._infer_caller()
     if securities is None:
         securities = master_ledger._extract_securities(request)

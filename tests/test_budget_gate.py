@@ -222,3 +222,15 @@ def test_hook_patches_real_blpapi_and_counts_subscriptions(gate, tmp_path):
     sess = blpapi.Session()  # never started: refusal must precede any send
     with pytest.raises(gate.BloombergBudgetRefused):
         sess.subscribe(sl)
+
+
+def test_bql_request_is_checked_against_bql_scoped_stop(gate, tmp_path, monkeypatch):
+    import quota_guard
+    (tmp_path / "STOP.json").write_text(json.dumps(
+        {"active": True, "scope": "bql", "incident_id": "t", "operation": "t"}))
+    monkeypatch.setattr("master_ledger._extract_request_type", lambda r: r)
+    calls, send = send_counter()
+    with pytest.raises(quota_guard.BloombergHardStop):
+        gate.gated_send("sendQuery", send, caller="ASADO", securities=[], n_fields=1)
+    gate.gated_send("ReferenceDataRequest", send, caller="ASADO", securities=[], n_fields=1)
+    assert calls == [1]
