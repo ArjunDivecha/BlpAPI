@@ -232,3 +232,128 @@ def test_bql_request_is_checked_against_bql_scoped_stop(gate, tmp_path, monkeypa
         gate.gated_send("sendQuery", send, caller="ASADO", securities=[], n_fields=1)
     gate.gated_send("ReferenceDataRequest", send, caller="ASADO", securities=[], n_fields=1)
     assert calls == [1]
+
+
+# ---------------------------------------------------------------------------
+# options gate (2026-09-22)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("sec,expected", [
+    ("QQQ US 10/16/26 C450 Equity", True),
+    ("SPXW US 12/19/25 P4000 Index", True),
+    ("SPX 12/19/25 P4000.5 Index", True),
+    ("AAPL  250117C00150000 Equity", True),
+    ("ESZ5C 5000 Index", True),
+    ("CLF6P 60 Comdty", True),
+    ("AAPL US Equity", False),
+    ("SPX Index", False),
+    ("ESZ5 Index", False),
+    ("CL1 Comdty", False),
+    ("EWZ US Equity", False),
+])
+def test_option_ticker_detection(gate, sec, expected):
+    assert gate.is_option(sec) is expected
+
+
+def test_single_new_option_refused_despite_free_allowance(gate, tmp_path):
+    calls, send = send_counter()
+    with pytest.raises(gate.BloombergBudgetRefused, match="option contracts"):
+        gate.gated_send(None, send, caller="X",
+                        securities=["QQQ US 10/16/26 C450 Equity"], n_fields=1)
+    assert calls == []
+    # an ordinary names approval does not cover options
+    gate.main(["approve", "--caller", "X", "--month", gate.month_key(), "--names", "50",
+               "--reason", "r", "--confirm", "APPROVE"])
+    with pytest.raises(gate.BloombergBudgetRefused, match="option contracts"):
+        gate.gated_send(None, send, caller="X",
+                        securities=["QQQ US 10/16/26 C450 Equity"], n_fields=1)
+    assert calls == []
+
+
+def test_options_never_recurring(gate, tmp_path):
+    key = gate.month_key()
+    opt = ["QQQ US 10/16/26 C450 Equity"]
+    touch(tmp_path, gate._shift_month(key, 1), opt)
+    touch(tmp_path, gate._shift_month(key, 2), opt)
+    calls, send = send_counter()
+    with pytest.raises(gate.BloombergBudgetRefused):
+        gate.gated_send(None, send, caller="X", securities=opt, n_fields=1)
+
+
+def test_options_approval_confirm_phrase_and_scope(gate, tmp_path):
+    key = gate.month_key()
+    assert gate.main(["approve-options", "--caller", "X", "--month", key, "--contracts", "5",
+                      "--reason", "r", "--confirm", "APPROVE"]) == 2
+    assert gate.main(["approve-options", "--caller", "X", "--month", key, "--contracts", "5",
+                      "--reason", "r", "--confirm", "APPROVE OPTIONS"]) == 0
+    opts = [f"QQQ US 10/16/26 C{k} Equity" for k in range(400, 405)]
+    calls, send = send_counter()
+    # other caller: refused
+    with pytest.raises(gate.BloombergBudgetRefused):
+        gate.gated_send(None, send, caller="Y", securities=opts, n_fields=1)
+    # mixed request: options charged to the options approval, stock to the free allowance
+    gate.gated_send(None, send, caller="X", securities=opts + ["QQQ US Equity"], n_fields=1)
+    assert calls == [1]
+    usage = gate.load_usage(key)
+    assert list(usage["options_approvals"].values()) == [5]
+    assert usage["free"]["X"] == 1
+    # approval used up
+    with pytest.raises(gate.BloombergBudgetRefused):
+        gate.gated_send(None, send, caller="X",
+                        securities=["QQQ US 10/16/26 C999 Equity"], n_fields=1)
+    # already-touched contracts are free
+    touch(tmp_path, key, opts + ["QQQ US Equity"])
+    gate.gated_send(None, send, caller="X", securities=opts, n_fields=1)
+    assert calls == [1, 1]
+
+
+def test_options_monthly_ceiling(gate, tmp_path):
+    key = gate.month_key()
+    cfg = json.loads((tmp_path / "budget_config.json").read_text())
+    cfg["options_monthly_ceiling"] = 10
+    (tmp_path / "budget_config.json").write_text(json.dumps(cfg))
+    gate.main(["approve-options", "--caller", "X", "--month", key, "--contracts", "50",
+               "--reason", "r", "--confirm", "APPROVE OPTIONS"])
+    opts = [f"SPY US 12/18/26 P{k} Equity" for k in range(20)]
+    calls, send = send_counter()
+    with pytest.raises(gate.BloombergBudgetRefused, match="options ceiling"):
+        gate.gated_send(None, send, caller="X", securities=opts, n_fields=1)
+    gate.main(["approve-options", "--caller", "X", "--month", key, "--contracts", "50",
+               "--reason", "r", "--override-ceiling", "--confirm", "APPROVE OPTIONS"])
+    gate.gated_send(None, send, caller="X", securities=opts, n_fields=1)
+    assert calls == [1]
+
+
+class _FakeBql:
+    def __init__(self, expr):
+        self.expr = expr
+
+    def asElement(self):
+        return self
+
+    def name(self):
+        return "sendQuery"
+
+    def hasElement(self, n):
+        return n == "expression"
+
+    def getElementAsString(self, n):
+        return self.expr
+
+
+def test_bql_options_query_needs_bql_options_approval(gate, tmp_path):
+    key = gate.month_key()
+    q = _FakeBql("get(px_last) for(options('SPX Index'))")
+    calls, send = send_counter()
+    with pytest.raises(gate.BloombergBudgetRefused, match="BQL"):
+        gate.gated_send(q, send, caller="X")
+    gate.main(["approve-options", "--caller", "X", "--month", key, "--contracts", "5",
+               "--reason", "r", "--confirm", "APPROVE OPTIONS"])
+    with pytest.raises(gate.BloombergBudgetRefused, match="BQL"):
+        gate.gated_send(q, send, caller="X")
+    gate.main(["approve-options", "--caller", "X", "--month", key, "--contracts", "5",
+               "--reason", "r", "--bql", "--confirm", "APPROVE OPTIONS"])
+    gate.gated_send(q, send, caller="X")
+    # plain BQL still passes without any approval
+    gate.gated_send(_FakeBql("get(px_last) for(['AAPL US Equity'])"), send, caller="Z")
+    assert calls == [1, 1]

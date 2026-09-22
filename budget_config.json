@@ -1,6 +1,7 @@
 {
- "_comment": "Read by budget_gate.py. monthly_ceiling: distinct securities per Eastern calendar month (Bloomberg advises 4,000-5,000; -4002 fired at ~4,503 in Sept 2026). daily_hit_ceiling: hits per Eastern day (-4001 fired at 500,540). free_new_per_caller_month: non-recurring new names any one caller may add per month without an approval.",
+ "_comment": "Read by budget_gate.py. monthly_ceiling: distinct securities per Eastern calendar month (Bloomberg advises 4,000-5,000; -4002 fired at ~4,503 in Sept 2026). daily_hit_ceiling: hits per Eastern day (-4001 fired at 500,540). free_new_per_caller_month: non-recurring new names any one caller may add per month without an approval. options_monthly_ceiling: option contracts (each strike x expiry is its own security) per month across all callers; options never get the free allowance and need an approve-options approval.",
  "daily_hit_ceiling": 450000,
  "free_new_per_caller_month": 150,
- "monthly_ceiling": 3800
+ "monthly_ceiling": 3800,
+ "options_monthly_ceiling": 100
 }

@@ -108,6 +108,15 @@ The ledger logged that pull perfectly; logging is not a budget.
   `python budget_gate.py estimate --caller "<project>" --securities-file names.txt` to see whether
   a list would pass before writing the pull.
 - There is deliberately no switch that turns the gate off.
+- **Options have a much harder gate (2026-09-22).** Every option contract (each strike ×
+  expiry) is a separate security to Bloomberg's monthly meter, so one chain is hundreds of
+  new names. New option contracts get no free allowance, never count as recurring, and are
+  not covered by ordinary approvals. They need
+  `python budget_gate.py approve-options --caller ... --month YYYY-MM --contracts N --reason ... --confirm "APPROVE OPTIONS"`
+  (Arjun's decision). The month's total may not pass `options_monthly_ceiling` (100 contracts)
+  without `--override-ceiling`. BQL that reaches options (`options(...)`, `opt_*`/`chain_*`
+  fields) is refused unless that approval also has `--bql`. Listing a chain with
+  `bds(underlying, "OPT_CHAIN")` is one security and passes; pick the few strikes you need.
 - **The gate's name count is a floor, not the true meter.** Bloomberg told Arjun (2026-09-22)
   that the monthly limit is weighted by data *salience*. Credit quality and complicated derived
   data cost far more than price and volume. The gate counts every name at weight 1, so treat
