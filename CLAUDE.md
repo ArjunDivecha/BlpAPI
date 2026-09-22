@@ -108,6 +108,11 @@ The ledger logged that pull perfectly; logging is not a budget.
   `python budget_gate.py estimate --caller "<project>" --securities-file names.txt` to see whether
   a list would pass before writing the pull.
 - There is deliberately no switch that turns the gate off.
+- **The gate's name count is a floor, not the true meter.** Bloomberg told Arjun (2026-09-22)
+  that the monthly limit is weighted by data *salience*. Credit quality and complicated derived
+  data cost far more than price and volume. The gate counts every name at weight 1, so treat
+  new-name pulls of ratings, credit, estimates, or derived fields as expensive even when they
+  pass. A salience metric is an open task. See the bloomberg-skill `references/limits.md`.
 
 ## Conventions & gotchas (do not rediscover)
 
